@@ -143,9 +143,11 @@ input[type='number']:hover, select:hover { border-color: var(--muted); }
 .checkbox input, .snap-toggle input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--accent); }
 .engraving-options { margin: 8px 0; padding-left: 24px; }
 .slider-field { display: block; margin: 16px 0 0; }
-.slider-field > span { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+.slider-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
 .slider-label { display: inline-flex; align-items: center; gap: 8px; }
-.slider-field output { color: var(--text); font: 12px var(--mono); padding: 4px 8px; background: var(--soft); border: 1px solid var(--border); border-radius: 4px; }
+.slider-stepper { display: grid; grid-template-columns: 36px minmax(56px, auto) 36px; align-items: stretch; flex: none; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.slider-stepper button { display: grid; place-items: center; min-width: 36px; min-height: 32px; padding: 0; color: var(--muted); font-size: 18px; line-height: 1; }
+.slider-stepper output { display: grid; place-items: center; min-width: 56px; padding: 4px 8px; border-inline: 1px solid var(--border); background: var(--soft); color: var(--text); font: 12px var(--mono); }
 input[type='range'] { width: 100%; height: 20px; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }
 .indented, .leg-options { margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--border); }
 .joint-fields { row-gap: 16px; }
@@ -437,6 +439,8 @@ dialog[open] { display: flex; flex-direction: column; }
   .settings-drawer .dialog-body { padding-bottom: env(safe-area-inset-bottom); }
   .parameter-group > summary { min-height: 52px; }
   input[type='number'], select, .secondary, .preset button, .grid-buttons button { min-height: 44px; }
+  .slider-stepper { grid-template-columns: 44px minmax(64px, auto) 44px; }
+  .slider-stepper button { min-width: 44px; min-height: 44px; }
   input[type='number'], select { font-size: 16px; }
   .part-focus { font-size: 12px; }
   .checkbox { min-height: 40px; }

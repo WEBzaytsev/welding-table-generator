@@ -22,7 +22,13 @@ export function SliderField({ label, value, output, min, max, step, onValue, ico
   const [draft, setDraft] = useState(value)
   useEffect(() => setDraft(value), [value])
   const commit = () => { if (draft !== value) onValue(draft) }
-  return <label className="slider-field"><span><span className="slider-label">{icon && <Icon name={icon} size={14} />}{label}</span><output>{typeof output === 'function' ? output(draft) : output}</output></span><input aria-label={label} type="range" min={min} max={max} step={step} value={draft} onChange={event => setDraft(Number(event.target.value))} onPointerUp={commit} onPointerCancel={() => setDraft(value)} onKeyUp={commit} onBlur={commit} /></label>
+  const nudge = (direction: -1 | 1) => {
+    const aligned = min + Math.round((draft - min) / step) * step
+    const next = Math.max(min, Math.min(max, Number((aligned + direction * step).toFixed(6))))
+    if (next === draft) return
+    setDraft(next); onValue(next)
+  }
+  return <div className="slider-field"><div className="slider-heading"><span className="slider-label">{icon && <Icon name={icon} size={14} />}{label}</span><span className="slider-stepper"><button type="button" aria-label={`Уменьшить: ${label}`} disabled={draft <= min} onClick={() => nudge(-1)}>−</button><output>{typeof output === 'function' ? output(draft) : output}</output><button type="button" aria-label={`Увеличить: ${label}`} disabled={draft >= max} onClick={() => nudge(1)}>+</button></span></div><input aria-label={label} type="range" min={min} max={max} step={step} value={draft} onChange={event => setDraft(Number(event.target.value))} onPointerUp={commit} onPointerCancel={() => setDraft(value)} onKeyUp={commit} onBlur={commit} /></div>
 }
 
 export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
