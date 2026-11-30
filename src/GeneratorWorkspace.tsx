@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type InputHTMLAttributes } from 'react'
 import { Icon, type IconName } from './Icon'
 import { NumberInput } from './NumberInput'
-import { display, mmPerInch, readDisplay, type Config } from './model'
+import type { Config } from './model'
 import { workspaceUrl, type ViewMode } from './viewNavigation'
 
 export type { ViewMode } from './viewNavigation'
@@ -39,8 +39,7 @@ export function VisualizationSettings({ value, onChange }: { value: VisualSettin
 }
 
 type Estimate = { kg: number; cut: number; holes: number; engraving?: number; fit: boolean }
-export function ProductionEstimate({ summary, units, sheet, onSheetChange, error }: { summary: Estimate; units: Config['units']; sheet: { length: number; width: number }; onSheetChange: (patch: Partial<{ length: number; width: number }>) => void; error?: string | null }) {
-  const unitLabel = units === 'mm' ? 'мм' : 'дюйм', factor = units === 'mm' ? 1 : mmPerInch
+export function ProductionEstimate({ summary, units, error }: { summary: Estimate; units: Config['units']; error?: string | null }) {
   const amount = (value: number, conversion: number) => (units === 'mm' ? value : value * conversion).toFixed(1)
   return <section className="production-card">
     <h3>Оценка изготовления</h3>
@@ -50,11 +49,7 @@ export function ProductionEstimate({ summary, units, sheet, onSheetChange, error
         <div><span>Длина реза</span><strong>{amount(summary.cut, 3.28084)}<small>{units === 'mm' ? 'м' : 'фут'}</small></strong></div>
       </div>
       <div className="estimate-extra"><span>Отверстия <b>{summary.holes}</b></span>{Boolean(summary.engraving) && <span>Гравировка <b>{amount(summary.engraving!, 3.28084)} {units === 'mm' ? 'м' : 'фут'}</b></span>}</div>
-      <div className="sheet-size">
-        <span>Лист материала · {unitLabel}</span>
-        <div className="sheet-inputs"><NumberInput aria-label="Длина листа" value={String(Number(display(sheet.length, units, 3)))} min={0} step={50 / factor} onValue={value => onSheetChange({ length: readDisplay(value, units) })} /><span>×</span><NumberInput aria-label="Ширина листа" value={String(Number(display(sheet.width, units, 3)))} min={0} step={50 / factor} onValue={value => onSheetChange({ width: readDisplay(value, units) })} /></div>
-        <p className={summary.fit ? 'fit' : 'no-fit'}>{summary.fit ? 'Отдельные детали помещаются. Проверьте общую карту раскроя в разделе «Раскрой».' : 'Некоторые детали не помещаются на этот лист.'}</p>
-      </div>
+      {!summary.fit && <p className="no-fit">Некоторые детали не помещаются на выбранный лист раскроя.</p>}
     </>}
   </section>
 }

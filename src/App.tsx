@@ -231,6 +231,12 @@ export default function App() {
             {slider('width', 'Ширина (W)', 400, 5000, 50)}
             {slider('height', 'Высота стола (H)', 50, 500, 10)}
           </ParameterGroup>
+          <ParameterGroup title={<>Лист раскроя ({unitLabel})</>} defaultOpen>
+            <div className="fields">
+              {numericInput('sheetLength', 'Длина листа', 100, 12000, 50)}
+              {numericInput('sheetWidth', 'Ширина листа', 100, 12000, 50)}
+            </div>
+          </ParameterGroup>
           <ParameterGroup title={<>Система оснастки</>} defaultOpen>
 
             <div className="preset">{(['D16', 'D28', 'Custom'] as const).map(preset => <button key={preset} className={config.preset === preset ? 'active' : ''} onClick={() => setPreset(preset)}>{preset === 'Custom' && <Icon name="target" size={12} />}{preset === 'Custom' ? 'Своя' : preset}</button>)}</div>
@@ -306,11 +312,11 @@ export default function App() {
           </fieldset>
     </>}
     visualization={<VisualizationSettings value={config} onChange={changes => setConfig(current => ({ ...current, ...changes }))} />}
-    production={<fieldset className="table-settings"><ProductionEstimate summary={summary} units={config.units} sheet={{ length: config.sheetLength, width: config.sheetWidth }} error={geometryError?.message} onSheetChange={changes => { if (changes.length !== undefined) setNumeric('sheetLength', changes.length); if (changes.width !== undefined) setNumeric('sheetWidth', changes.width) }} /></fieldset>}
+    production={<fieldset className="table-settings"><ProductionEstimate summary={summary} units={config.units} error={geometryError?.message} /></fieldset>}
     actions={onClose => <ProjectActions onOpen={file => { onClose(); void open(file) }} onSave={save} onShare={() => { onClose(); void share() }} disabled={Boolean(geometryError)} fabrication={{ kind: 'parts', onZip: () => void downloadFromApi('/api/export/table-parts.zip', { project: projectConfig(config) }).catch(reportError), onDxf: () => void downloadFromApi('/api/export/table.dxf', { project: projectConfig(config) }).catch(reportError), onOpenSheets: () => { onClose(); setView('sheet') } }} />}
     seo={<article className="seo"><div><h1>Бесплатный генератор сварочных столов — DXF-чертежи и 3D CAD</h1><p>Создайте параметрический сварочный стол и получите 2D/3D-чертежи и DXF-файлы для производства.</p><h3>Системы оснастки D16 и D28</h3><p>Выберите D16/50, D28/100 либо задайте диаметр отверстий, шаг и начало сетки вручную. У квадратной и диагональной сеток фиксированные начала координат от краёв и рабочей поверхности столешницы и юбок.</p><h3>Скачать DXF-файлы сварочного стола</h3><p>DXF стола, отдельные DXF деталей и проверенные DXF листов раскроя скачиваются независимо от редактируемого файла проекта. Архивы для оператора содержат только DXF.</p></div></article>}>
-    {geometryError ? <div className="three-loading socket-error" role="alert" data-error-code={geometryError.code}>{geometryError.message}</div> : !preview || !layout ? <div className="three-loading" role="status">Подготавливаем чертёж…</div> : view === '2d' ? <PartsLayout layout={layout} units={config.units} label="Интерактивный 2D-чертёж сварочного стола" resetToken={reset2dToken} getEngravings={part => preview.engravings[part.name] ?? []} onRemoveHole={(hole, part) => removeHole(hole, readPart(part.name))} />
-      : view === 'sheet' ? <TableSheetNesting config={config} dark={dark} onChange={changes => setConfig(current => ({ ...current, ...changes }))} onNotice={setNotice} />
+    {geometryError ? <div className="three-loading socket-error" role="alert" data-error-code={geometryError.code}>{geometryError.message}</div> : view === 'sheet' ? <TableSheetNesting config={config} dark={dark} onChange={changes => setConfig(current => ({ ...current, ...changes }))} onNotice={setNotice} />
+      : !preview || !layout ? <div className="three-loading" role="status">Подготавливаем чертёж…</div> : view === '2d' ? <PartsLayout layout={layout} units={config.units} label="Интерактивный 2D-чертёж сварочного стола" resetToken={reset2dToken} getEngravings={part => preview.engravings[part.name] ?? []} onRemoveHole={(hole, part) => removeHole(hole, readPart(part.name))} />
       : <><div className="drawing-frame"><Suspense fallback={<div className="three-loading">Загрузка 3D…</div>}><ThreeAssembly config={config} parts={preview.parts} assembly={preview.assembly} resetToken={reset2dToken} dark={dark} /></Suspense></div></>}
   </GeneratorShell>
 }

@@ -305,6 +305,9 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; padding: 0; accent-c
 .nesting-tools small { margin-top: 3px; color: var(--muted); font-size: 10px; }
 .nesting-tools .field { margin: 0; }
 .nesting-tools .icon { display: grid; place-items: center; width: 36px; height: 36px; color: var(--error); }
+.nesting-sheet-size { margin: 16px 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--soft); }
+.nesting-sheet-size h4 { margin: 0; font-size: 12px; }
+.nesting-sheet-size .field { margin-top: 12px; }
 .stock-outline { fill: var(--drawing-fill); stroke: var(--muted); stroke-width: 1; }
 .stock-margin { fill: none; stroke: var(--error); stroke-dasharray: 6 6; stroke-width: 1; }
 .stock-remnant { fill: #59ad7820; stroke: var(--success); stroke-dasharray: 6 4; stroke-width: 1; }
@@ -343,12 +346,7 @@ dialog[open] { display: flex; flex-direction: column; }
 .estimate strong small { font: 12px Manrope, sans-serif; color: var(--muted); }
 .estimate-extra { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; color: var(--muted); font-size: 11px; }
 .estimate-extra b { color: var(--text); font-weight: 500; }
-.sheet-size { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; padding-top: 20px; margin-top: 20px; border-top: 1px solid var(--border); }
-.sheet-size > span { color: var(--muted); font-size: 12px; }
-.sheet-inputs { display: flex; align-items: center; gap: 8px; }
-.sheet-inputs input { width: 76px; }
-.sheet-size > p { grid-column: 1 / -1; margin: 0; font-size: 11px; }
-.sheet-size .no-fit { color: var(--error); }
+.production-card > .no-fit { margin: 20px 0 0; padding-top: 20px; border-top: 1px solid var(--border); color: var(--error); font-size: 11px; }
 .legal-disclosure { margin-top: 24px; border-top: 1px solid var(--border); }
 .legal-disclosure > summary { display: flex; justify-content: space-between; align-items: center; min-height: 44px; color: var(--muted); font-size: 11px; }
 .legal-disclosure > summary svg { transform: rotate(180deg); }
