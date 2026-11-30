@@ -53,7 +53,7 @@ const assertConfig = (config: ViseModuleConfig, thickness: number) => {
   }
   if (config.grid !== 'square' && config.grid !== 'staggered')
     throw new FabricationError('invalid-grid', 'Сетка модуля тисков должна соответствовать поддерживаемой схеме стола')
-  if (!Number.isFinite(thickness) || thickness < 4 || thickness > 8) throw new FabricationError('invalid-dimensions', 'Толщина стола для модуля тисков должна быть от 4 до 8 мм', { field: 'thickness' })
+  if (!Number.isFinite(thickness) || thickness < 4 || thickness > 8) throw new FabricationError('invalid-dimensions', 'Модуль тисков не подходит для текущих параметров стола. Измените параметры стола или удалите модуль из раскроя.', { field: 'thickness' })
   if (config.tipHeight >= config.height
     || config.tabWidth + config.clearance >= config.tipHeight - thickness - config.clearance / 2)
     throw new FabricationError('invalid-dimensions', 'Криволинейные боковины, радиальные пазы и установочные соединения должны помещаться в габарит модуля тисков')

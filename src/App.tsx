@@ -21,14 +21,13 @@ import type { Hole } from './geometry'
 import { TableSheetNesting } from './SheetNesting'
 import { Icon } from './Icon'
 import { NumberInput } from './NumberInput'
-import { Checkbox, GeneratorShell, NumberField, ParameterGroup, ProductionEstimate, ProjectActions, SliderField, VisualizationSettings } from './GeneratorWorkspace'
+import { Checkbox, GeneratorShell, NumberField, ParameterGroup, SliderField, VisualizationSettings } from './GeneratorWorkspace'
 import { PartsLayout } from './PartsLayout'
-import { copyText, downloadFile } from './projectIO'
 import { useWorkspaceNavigation } from './viewNavigation'
 import { TableTools } from './tools/TableTools'
 import type { ToolProject } from './tools/project'
 import { clampNumeric, numericBounds, parseTableProject, tableProjectFromQuery, tableProjectQuery, type BooleanKey, type NumericKey } from './tableProject'
-import { downloadFromApi, previewTable } from './serverApi'
+import { previewTable } from './serverApi'
 import type { TablePreviewDto } from './apiContracts'
 
 const ThreeAssembly = lazy(() => import('./ThreeAssembly').then(module => ({ default: module.ThreeAssembly })))
@@ -65,8 +64,8 @@ const loadedTable = (): { config: Config; error: string } => {
     original = shared ?? localStorage.getItem('tableGenParams') ?? ''
     if (!original) return { config, error: '' }
     return { config: preserveView(parseTableProject(original).config, config), error: '' }
-  } catch (error) {
-    return { config, error: error instanceof Error ? error.message : 'Не удалось прочитать сохранённый проект или проект по ссылке.' }
+  } catch {
+    return { config, error: 'Не удалось восстановить сохранённые параметры. Используются начальные значения.' }
   }
 }
 
@@ -77,7 +76,7 @@ export default function App() {
   const navigation = useWorkspaceNavigation()
   const { workspace, view, selectWorkspace, selectView: setView } = navigation
   const [dark, setDark] = useState(() => readStorage('tableGenUI').theme === 'dark')
-  const [reset2dToken, setReset2dToken] = useState(0)
+
   const [previewState, setPreviewState] = useState<{ key: string; value: TablePreviewDto } | null>(null)
   const [previewError, setPreviewError] = useState<{ code: string; message: string } | null>(null)
   const previewKey = JSON.stringify(projectConfig(config))
@@ -95,7 +94,7 @@ export default function App() {
     }, 120)
     return () => { clearTimeout(timer); controller.abort() }
   }, [previewKey])
-  const summary = preview?.summary ?? { kg: 0, cut: 0, holes: 0, fit: false, engraving: 0 }
+
   const layout = preview?.layout
   const cornerPlate = preview?.cornerPlate
   const ribAccess = preview?.ribAccess
@@ -110,7 +109,7 @@ export default function App() {
     try {
       localStorage.setItem('tableGenParams', JSON.stringify(projectConfig(config)))
       localStorage.setItem('tableGenUI', JSON.stringify({ viewMode: workspace === 'table' ? view : readStorage('tableGenUI').viewMode ?? '2d', renderHoles3D: config.renderHoles, enableHoverEffect: config.highlighting, explodeFactor: config.exploded, showDims: config.showDimensions, units: config.units === 'inch' ? 'in' : 'mm', theme: dark ? 'dark' : 'light' }))
-    } catch { setNotice('Автосохранение в браузере недоступно. Сохраните проект в файл.') }
+    } catch { setNotice('Автосохранение в браузере недоступно.') }
   }, [config, dark, view, workspace])
 
   useEffect(() => {
@@ -162,7 +161,7 @@ export default function App() {
     return <SliderField label={label} output={draft => percentage ? `${draft}%` : numberLabel(draft * (imperial ? mmPerInch : 1), 2)} icon={percentage ? 'explode' : undefined} min={range.min} max={range.max} step={range.step} value={imperial ? config[key] / mmPerInch : config[key]} onValue={value => setNumeric(key, value * (imperial ? mmPerInch : 1))} />
   }
   const toggle = (key: BooleanKey, label: string) => <Checkbox label={label} checked={config[key]} onChange={value => patch(key, value)} />
-  const reset2d = () => setReset2dToken(value => value + 1)
+
   const removeHole = (hole: Hole, part?: PartName) => {
     part ??= readPart(hole.id.split(':')[0])
     if (!part) return
@@ -180,38 +179,7 @@ export default function App() {
       return Number.isFinite(number) && (key !== 'd' || number > 0) ? { ...hole, [key]: readDisplay(number, config.units) } : hole
     }))
   }
-  const save = () => downloadFile(JSON.stringify(projectConfig(config), null, 2), `Проект_сварочного_стола_${config.length}x${config.width}.wtable`)
-  const replaceProject = (candidate: Config) => {
-    const next = preserveView(candidate, config)
-    const url = new URL(location.href)
-    const originalTool = url.searchParams.get('toolProject')
-    url.search = tableProjectQuery(next).toString()
-    if (originalTool) url.searchParams.set('toolProject', originalTool)
-    url.searchParams.set('workspace', workspace); url.searchParams.set('view', view)
-    history.replaceState(history.state, '', url)
-    setConfig(next)
-    reset2d()
-  }
-  const reportError = (error: unknown) => setNotice(error instanceof Error ? error.message : 'Операция завершилась с ошибкой. Файл экспорта не создан.')
-  const open = async (file: File) => {
-    try {
-      const raw: unknown = JSON.parse(await file.text())
-      replaceProject((await previewTable(raw)).config)
-      setNotice('Проект загружен.')
-    } catch (error) { reportError(error) }
-  }
-  const share = async () => {
-    const url = new URL(location.href)
-    url.search = tableProjectQuery(config).toString()
-    url.searchParams.set('workspace', 'table'); url.searchParams.set('view', view)
-    try {
-      await copyText(url.toString())
-      setNotice('Ссылка на проект с исходными метрическими параметрами скопирована.')
-    } catch {
-      setNotice('Нет доступа к буферу обмена. Сохраните проект в файл.')
-    }
-  }
-
+  const reportError = (error: unknown) => setNotice(error instanceof Error ? error.message : 'Не удалось выполнить действие. Попробуйте ещё раз.')
   const addToTable = async (project: ToolProject) => {
     try {
       const candidate = { ...config, nestingTools: [...config.nestingTools, { id: crypto.randomUUID(), project }] }
@@ -241,11 +209,11 @@ export default function App() {
 
             <div className="preset">{(['D16', 'D28', 'Custom'] as const).map(preset => <button key={preset} className={config.preset === preset ? 'active' : ''} onClick={() => setPreset(preset)}>{preset === 'Custom' && <Icon name="target" size={12} />}{preset === 'Custom' ? 'Своя' : preset}</button>)}</div>
             <div className="fields three">{numericInput('holeDiameter', 'Диаметр отверстия Ø', numericBounds.holeDiameter.min, numericBounds.holeDiameter.max, 1)}{numericInput('pitch', 'Шаг', config.holeDiameter + 10, numericBounds.pitch.max, 5)}{numericInput('margin', 'Начало сетки', config.holeDiameter / 2 + 5, Math.min(config.length, config.width) / 2 - 10, 5)}</div>
-            <details className="field-help"><summary>Начало сетки и совместимость</summary>
-            <p className="grid-summary">Ø{numberLabel(config.holeDiameter, 3)} / шаг {numberLabel(config.pitch, 3)} {unitLabel}. Начало: {numberLabel(config.margin, 3)} {unitLabel} от граней −X / −Z верхней плиты; ряды на юбках начинаются на {numberLabel(config.margin, 3)} {unitLabel} ниже рабочей поверхности.</p>
-            <p>Начало сетки не смещается при изменении размеров. Остаток остаётся у дальних краёв. Вырезы соединений и ручные изменения отверстий могут прерывать сетку. Отображение в дюймах не включает систему оснастки 5/8″.</p>
+            <details className="field-help"><summary>Начало сетки</summary>
+            <p>Отступ задаётся от краёв столешницы и от рабочей поверхности юбок. При изменении размеров крайний остаток может измениться.</p>
+            <p>Режим дюймов меняет отображение размеров, но не добавляет сетку 5/8″.</p>
             </details>
-            <div className="hole-pattern"><span>Схема отверстий</span><div className="grid-buttons"><button className={config.grid === 'square' ? 'active' : ''} onClick={() => patch('grid', 'square')}>Квадратная сетка</button><button className={config.grid === 'staggered' ? 'active' : ''} onClick={() => patch('grid', 'staggered')}>Диагональная сетка</button></div>{config.grid === 'staggered' && <p>К квадратной сетке добавляются отверстия в центрах ячеек: ряды с половинным шагом и чередующимся смещением столбцов на полшага, одинаковые на столешнице и юбках.</p>}</div>
+            <div className="hole-pattern"><span>Схема отверстий</span><div className="grid-buttons"><button className={config.grid === 'square' ? 'active' : ''} onClick={() => patch('grid', 'square')}>Квадратная сетка</button><button className={config.grid === 'staggered' ? 'active' : ''} onClick={() => patch('grid', 'staggered')}>Диагональная сетка</button></div>{config.grid === 'staggered' && <p>Добавляет отверстия в центрах ячеек квадратной сетки.</p>}</div>
             <div className="fixture-options">{toggle('skirtHoles', 'Отверстия в юбках')}
 
               {toggle('engraving', 'Гравировка сетки')}
@@ -259,7 +227,7 @@ export default function App() {
               {toggle('ribAccessHoles', 'Отверстия доступа в рёбрах')}
               {config.ribAccessHoles && <>
                 <div className="fields">{numericInput('ribAccessHoleDiameter', `Диаметр отверстия доступа Ø (${unitLabel})`, 1, 1000, 5)}<label className="field"><span>Максимум для этой рамы</span><output>{numberLabel(ribAccess?.maxDiameter ?? 0, 2)} {unitLabel}</output></label></div>
-                <p>По одному круглому отверстию в каждом пролёте продольных и поперечных рёбер. Вокруг отверстия остаётся не менее {numberLabel(ribAccess?.web ?? 0, 2)} {unitLabel} материала вне пазов перекрёстных соединений. Этот геометрический зазор не определяет допустимую нагрузку.</p>
+                <p>По одному отверстию в каждом пролёте. Минимальная перемычка: {numberLabel(ribAccess?.web ?? 0, 2)} {unitLabel}. Расчёт не определяет допустимую нагрузку.</p>
               </>}
             </div>}
           </ParameterGroup>
@@ -288,9 +256,7 @@ export default function App() {
                 <div className="fields"><label className="field"><span>Длина перемычки (авто)</span><output>{numberLabel(config.height - config.thickness, 2)} {unitLabel}</output></label><label className="field"><span>Ширина перемычки (авто)</span><output>{numberLabel(config.height * 0.3, 2)} {unitLabel}</output></label></div>
                 <div className="fields">{numericInput('legPlateHoleDiameter', 'Монтажное отверстие Ø', 1, 40, 1)}{numericInput('legPlateHoleSpacing', 'Шаг отверстий', 20, 350, 5)}</div>
                 <div className="fields">{numericInput('legProfileSize', 'Квадратная труба', 20, 200, 5)}{numericInput('legLength', 'Длина ножки ниже рамы', 100, 1500, 25)}</div>
-                {cornerPlate ? <p>4 неподвижные угловые пластины и 4 съёмные монтажные пластины ножек {numberLabel(cornerPlate.size, 2)} × {numberLabel(cornerPlate.size, 2)} × {numberLabel(cornerPlate.thickness, 2)} {unitLabel}; в каждой по четыре отверстия Ø{numberLabel(cornerPlate.holeDiameter, 2)} с шагом {numberLabel(cornerPlate.holeSpacing, 2)} × {numberLabel(cornerPlate.holeSpacing, 2)} {unitLabel}. Четыре опорные перемычки {numberLabel(cornerPlate.jumperLength, 2)} × {numberLabel(cornerPlate.jumperWidth, 2)} × {numberLabel(cornerPlate.thickness, 2)} {unitLabel}, каждая с шипом неполной ширины {numberLabel(cornerPlate.jumperTabWidth, 2)} {unitLabel}.</p> : <p className="socket-error">Угловая пластина, перемычка, шипы, пазы или схема отверстий не помещаются в текущий стол и внутреннюю раму. Увеличьте стол или пластину либо уменьшите конфликтующие размеры.</p>}
-                <p>Нижняя сторона верхней угловой пластины и непрерывная нижняя кромка юбки лежат в одной плоскости низа рамы. Только посадочное место в углу поднято на толщину металла. В каждом соединении с юбкой шип неполной ширины фиксирует пластину, а соседняя открытая кромка образует внутренний угол под угловой сварной шов; физический угол пластины остаётся целым. Каждая перемычка поддерживает свободный внутренний угол и поднимается до нижней стороны столешницы: длина равна H минус толщина металла, ширина — 0,3 × H. Пластины и перемычки вырезаются из выбранного металла стола; H100 / T6 даёт эталонную заготовку 94 × 30 мм.</p>
-                <p>Каждая простая нижняя монтажная пластина крепится болтами к угловой пластине через совпадающие отверстия. Труба приваривается к нижней пластине, а не к столу. На нижних пластинах нет шипов и пазов; болты в 3D не показаны. Длина заготовки трубы: {numberLabel(cornerPlate?.legTubeLength ?? config.legLength - config.thickness, 2)} {unitLabel}; пластина и труба сохраняют заданное расстояние ниже рамы. Перед затяжкой болтов обработайте сопрягаемые поверхности заподлицо.</p>
+                {cornerPlate ? <div className="fields"><label className="field"><span>Длина заготовки трубы</span><output>{numberLabel(cornerPlate.legTubeLength, 2)} {unitLabel}</output></label></div> : <p className="socket-error">Крепление не помещается в раме. Увеличьте стол или пластину либо уменьшите конфликтующие размеры.</p>}
               </>}
             </div>}
             {toggle('liftingHoles', 'Отверстия для подъёма')}
@@ -304,19 +270,17 @@ export default function App() {
           </ParameterGroup>
           <ParameterGroup title={<>Удалённые отверстия{config.removedHoles.length > 0 && <small>{config.removedHoles.length}</small>}</>}>
             {config.removedHoles.length ? <><ul className="removed">{config.removedHoles.map((hole, index) => <li key={typeof hole === 'string' ? hole : hole.id}>
-              {typeof hole === 'string' ? <code>{hole}</code> : <><span>{partLabels[hole.part]}</span><code>{numberLabel(hole.x, 2)} : {numberLabel(hole.y, 2)}</code></>}
+              {typeof hole === 'string' ? <span>Отверстие {index + 1}</span> : <><span>{partLabels[hole.part]}</span><code>{numberLabel(hole.x, 2)} : {numberLabel(hole.y, 2)}</code></>}
               <button title="Восстановить это отверстие" aria-label="Восстановить отверстие" onClick={() => patch('removedHoles', config.removedHoles.filter((_, item) => item !== index))}><Icon name="plus" size={12} /></button>
-            </li>)}</ul><button className="secondary full" onClick={() => patch('removedHoles', [])}>Восстановить все</button><p>Удалённое отверстие исчезает из каждой копии этой детали. Координаты отсчитываются от центра детали.</p></> : <p>В разделе «Детали» выберите «Удалить отверстия» и нажмите на отверстие. Удалённые отверстия появятся здесь, откуда их можно восстановить.</p>}
+            </li>)}</ul><button className="secondary full" onClick={() => patch('removedHoles', [])}>Восстановить все</button><p>Удалённое отверстие исчезает из каждой копии этой детали. Координаты отсчитываются от центра детали.</p></> : <p>В 2D включите «Отверстия» и нажмите на отверстие, чтобы удалить его.</p>}
           </ParameterGroup>
           <TableTools config={config} onChange={nestingTools => patch('nestingTools', nestingTools)} onChoose={() => selectWorkspace('tools')} />
           </fieldset>
     </>}
     visualization={<VisualizationSettings value={config} onChange={changes => setConfig(current => ({ ...current, ...changes }))} />}
-    production={<fieldset className="table-settings"><ProductionEstimate summary={summary} units={config.units} error={geometryError?.message} /></fieldset>}
-    actions={onClose => <ProjectActions onOpen={file => { onClose(); void open(file) }} onSave={save} onShare={() => { onClose(); void share() }} disabled={Boolean(geometryError)} fabrication={{ kind: 'parts', onZip: () => void downloadFromApi('/api/export/table-parts.zip', { project: projectConfig(config) }).catch(reportError), onDxf: () => void downloadFromApi('/api/export/table.dxf', { project: projectConfig(config) }).catch(reportError), onOpenSheets: () => { onClose(); setView('sheet') } }} />}
-    seo={<article className="seo"><div><h1>Бесплатный генератор сварочных столов — DXF-чертежи и 3D CAD</h1><p>Создайте параметрический сварочный стол и получите 2D/3D-чертежи и DXF-файлы для производства.</p><h3>Системы оснастки D16 и D28</h3><p>Выберите D16/50, D28/100 либо задайте диаметр отверстий, шаг и начало сетки вручную. У квадратной и диагональной сеток фиксированные начала координат от краёв и рабочей поверхности столешницы и юбок.</p><h3>Скачать DXF-файлы сварочного стола</h3><p>DXF стола, отдельные DXF деталей и проверенные DXF листов раскроя скачиваются независимо от редактируемого файла проекта. Архивы для оператора содержат только DXF.</p></div></article>}>
+    >
     {geometryError ? <div className="three-loading socket-error" role="alert" data-error-code={geometryError.code}>{geometryError.message}</div> : view === 'sheet' ? <TableSheetNesting config={config} dark={dark} onChange={changes => setConfig(current => ({ ...current, ...changes }))} onNotice={setNotice} />
-      : !preview || !layout ? <div className="three-loading" role="status">Подготавливаем чертёж…</div> : view === '2d' ? <PartsLayout layout={layout} units={config.units} label="Интерактивный 2D-чертёж сварочного стола" resetToken={reset2dToken} getEngravings={part => preview.engravings[part.name] ?? []} onRemoveHole={(hole, part) => removeHole(hole, readPart(part.name))} />
-      : <><div className="drawing-frame"><Suspense fallback={<div className="three-loading">Загрузка 3D…</div>}><ThreeAssembly config={config} parts={preview.parts} assembly={preview.assembly} resetToken={reset2dToken} dark={dark} /></Suspense></div></>}
+      : !preview || !layout ? <div className="three-loading" role="status">Подготавливаем чертёж…</div> : view === '2d' ? <PartsLayout layout={layout} units={config.units} label="Интерактивный 2D-чертёж сварочного стола" resetToken={0} getEngravings={part => preview.engravings[part.name] ?? []} onRemoveHole={(hole, part) => removeHole(hole, readPart(part.name))} />
+      : <><div className="drawing-frame"><Suspense fallback={<div className="three-loading">Загрузка 3D…</div>}><ThreeAssembly config={config} parts={preview.parts} assembly={preview.assembly} resetToken={0} dark={dark} /></Suspense></div></>}
   </GeneratorShell>
 }

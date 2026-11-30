@@ -436,7 +436,7 @@ export const fabricationError = (c: Config, preparedParts?: Part[]): Fabrication
   if (c.margin < c.holeDiameter / 2 + minimumHoleWeb || 2 * c.margin > Math.min(c.length, c.width))
     return new FabricationError('grid-origin', 'Начало сетки должно оставлять безопасную перемычку у края и хотя бы один ряд на столешнице.', { margin: c.margin })
   if (c.skirtHoles && (c.margin < c.thickness + c.holeDiameter / 2 + minimumHoleWeb - epsilon || 2 * c.margin > c.height))
-    return new FabricationError('skirt-clearance', 'Фиксированная сетка юбки не помещается при этой толщине или высоте. Увеличьте отступ сетки или высоту юбки либо уменьшите толщину металла. Ряды не будут смещены автоматически.', { margin: c.margin, minimum: c.thickness + c.holeDiameter / 2 + minimumHoleWeb, height: c.height })
+    return new FabricationError('skirt-clearance', 'Сетка юбки не помещается. Увеличьте начало сетки или высоту юбки либо уменьшите толщину металла.', { margin: c.margin, minimum: c.thickness + c.holeDiameter / 2 + minimumHoleWeb, height: c.height })
   if (!Number.isFinite(c.tabWidth) || c.tabWidth < 5 || c.tabWidth > Math.floor(Math.min(c.height - c.thickness, c.length, c.width) / 2) - 5)
     return new FabricationError('tab-width', 'Установочные шипы не помещаются при выбранной высоте стола и толщине металла. Увеличьте высоту, уменьшите толщину или измените ширину шипов.')
   const positions = framePositions(c)
@@ -444,9 +444,9 @@ export const fabricationError = (c: Config, preparedParts?: Part[]): Fabrication
     return new FabricationError('cut-clearance', 'Для выбранных рёбер недостаточно отдельных промежутков сетки. Перед изготовлением измените шаг рёбер или сетку оснастки.')
   if (c.ribs && (!ribTabs(c.length, positions.short, c).length || !ribTabs(c.width, positions.long, c).length))
     return new FabricationError('cut-clearance', 'Между соединениями рамы не помещается установочный шип. Перед изготовлением уменьшите ширину шипа или измените шаг рёбер.')
-  if (c.legMounts && c.legMountStyle === 'cornerPlate' && !legCornerPlateSpec(c)) return new FabricationError('leg-plates', 'Пластины ножек, соединения или монтажные отверстия не помещаются в раме. Перед экспортом измените конфликтующие размеры.')
+  if (c.legMounts && c.legMountStyle === 'cornerPlate' && !legCornerPlateSpec(c)) return new FabricationError('leg-plates', 'Крепления ножек не помещаются в раме. Измените размеры креплений или стола.')
   const access = ribAccessHoleSpec(c)
-  if (access && !access.valid) return new FabricationError('rib-access', `Технологические отверстия в рёбрах не помещаются. Для текущих рёбер максимальный диаметр — ${access.maxDiameter.toFixed(2)} мм. Уменьшите диаметр или увеличьте доступную перемычку ребра. Экспорт для изготовления отключён.`, { maximum: access.maxDiameter })
+  if (access && !access.valid) return new FabricationError('rib-access', `Отверстия в рёбрах не помещаются. Максимальный диаметр — ${access.maxDiameter.toFixed(2)} мм. Уменьшите диаметр.`, { maximum: access.maxDiameter })
   const parts = preparedParts ?? makeParts(c)
   // No manufacturing cut may touch or cross the outline, including its tab notches.
   for (const part of parts) if (!internalCutsInsideOuter(part, minimumHoleWeb))
@@ -458,13 +458,13 @@ export const fabricationError = (c: Config, preparedParts?: Part[]): Fabrication
         if (!pointInContour(hole, part.contours[0]) || nativePointContourDistance(hole, part.contours[0]) < hole.d / 2 + mountHoleWeb - epsilon
           || part.contours.slice(1).some(cut => pointInContour(hole, cut) || nativePointContourDistance(hole, cut) < hole.d / 2 + mountHoleWeb - epsilon)
           || part.holes.some((other, otherIndex) => otherIndex !== index && distance(hole, other) < (hole.d + other.d) / 2 + mountHoleWeb - epsilon))
-          return new FabricationError('leg-bolt-clearance', `Схема болтов детали «${part.label}» нарушает перемычку материала или пересекается с другим вырезом. Перед экспортом измените схему.`, { hole: hole.id })
+          return new FabricationError('leg-bolt-clearance', `Схема болтов детали «${part.label}» пересекается с вырезом или оставляет недостаточно металла. Измените схему.`, { hole: hole.id })
       }
     }
   }
   if (c.customHoles.length) {
     if (new Set(c.customHoles.map(hole => String(hole.id))).size !== c.customHoles.length)
-      return new FabricationError('custom-hole', 'Пользовательским отверстиям нужны уникальные сохраняемые идентификаторы.')
+      return new FabricationError('custom-hole', 'Не удалось добавить пользовательские отверстия. Удалите их и добавьте заново.')
 
     for (const custom of c.customHoles) {
       const hole: Hole = { ...custom, id: `custom:${String(custom.id)}`, kind: 'custom' }

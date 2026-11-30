@@ -82,7 +82,7 @@ const assertConfig = (config: ExtensionConfig, thickness: number) => {
     const value = config[name], { min, max } = extensionLimits[name]
     if (!Number.isFinite(value) || value < min || value > max) throw new FabricationError('invalid-dimensions', `Параметр расширения ${name} должен быть конечным числом от ${min} до ${max} мм. Металл должен оставлять фиксированный ряд 25 мм и краевую перемычку 8 мм.`, { field: name, min, max })
   }
-  if (!Number.isFinite(thickness) || thickness < 4 || thickness > pitch / 2 - diameter / 2 - holeWeb) throw new FabricationError('invalid-dimensions', 'Толщина стола несовместима с фиксированным рядом отверстий расширения.', { field: 'thickness' })
+  if (!Number.isFinite(thickness) || thickness < 4 || thickness > pitch / 2 - diameter / 2 - holeWeb) throw new FabricationError('invalid-dimensions', 'Расширение не подходит для текущих параметров стола. Измените параметры стола или удалите расширение из раскроя.', { field: 'thickness' })
 }
 
 /** Reference topology; unmeasured joint, window and mounting dimensions are proposed, not vendor drawings. */
@@ -132,7 +132,7 @@ export const extensionParts = (config: ExtensionConfig, thickness: number): Exte
   for (const part of parts) {
     if (part.name !== 'crossRib') part.holes = grid(part, part.name === 'nearEnd' ? [pivot] : [])
     if (part.name !== 'crossRib' && part.name !== 'top' && !part.holes.some(hole => hole.kind === 'grid' && Math.abs(hole.y - (part.height - pitch / 2)) < epsilon))
-      throw new FabricationError('missing-grid-row', `На детали ${part.name} нет безопасного отверстия в фиксированном ряду 25 мм. Измените размеры; сетка не будет смещаться.`, { part: part.name })
+      throw new FabricationError('missing-grid-row', 'Крайний ряд отверстий не помещается. Измените размеры расширения.', { part: part.name })
     validateToolPart(part, { holeWeb, cutWeb: 3 })
   }
   return parts

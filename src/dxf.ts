@@ -87,7 +87,7 @@ export const dxfForNestedSheet = (c: Config, placements: readonly NestingPlaceme
   const parts = new Map(tableCutInventory(c).parts.map(part => [part.name, part]))
   for (const placement of placements) {
     if (JSON.stringify(parts.get(placement.part.name)) !== JSON.stringify(placement.part))
-      throw new TableCutJobError('invalid-layout', `Устаревшая деталь раскладки: ${placement.part.name}`)
+      throw new TableCutJobError('invalid-layout', 'Раскладка изменилась. Рассчитайте её заново.')
   }
   return nativeDxfForNestedSheet(placements, { engravings: part => tableCutEngravings(part, c) })
 }
@@ -95,7 +95,7 @@ export const dxfForNestedSheet = (c: Config, placements: readonly NestingPlaceme
 export const validateNestedExport = (c: Config, result: NestingResult, stock: NestingStock = { kind: 'new-sheets' }) => validateTableCut(c, result, stock)
 
 export const nestedArchive = (c: Config, result: NestingResult, stock: NestingStock = { kind: 'new-sheets' }) => {
-  if (!validateNestedExport(c, result, stock)) throw new TableCutJobError('invalid-layout', 'Раскладка на листах неполна, устарела или не соответствует выбранному столу и оснастке')
+  if (!validateNestedExport(c, result, stock)) throw new TableCutJobError('invalid-layout', 'Раскладка изменилась. Рассчитайте её заново.')
   const zip = new JSZip()
   const sheetIndexes = [...new Set(result.placements.map(placement => placement.sheet))].sort((a, b) => a - b)
   sheetIndexes.forEach(index => zip.file(`Лист_${index + 1}.dxf`, dxfForNestedSheet(c, result.placements.filter(placement => placement.sheet === index))))

@@ -213,6 +213,6 @@ test('corner native and nested-sheet DXFs agree and stale/tampered cuts are refu
   const changed = tampered.placements.find(placement => placement.part.holes.length > 0)
   assert.ok(changed)
   changed.part.holes.pop()
-  assert.throws(() => toolExport.toolArchive(project, tampered, key, { thickness: stockOf(project.size) }), /неполна, устарела/)
-  assert.throws(() => toolExport.toolArchive(project, { ...result, placements: result.placements.slice(1) }, key, { thickness: stockOf(project.size) }), /неполна, устарела/)
+  assert.throws(() => toolExport.toolArchive(project, tampered, key, { thickness: stockOf(project.size) }), /Раскладка изменилась/)
+  assert.throws(() => toolExport.toolArchive(project, { ...result, placements: result.placements.slice(1) }, key, { thickness: stockOf(project.size) }), /Раскладка изменилась/)
 })

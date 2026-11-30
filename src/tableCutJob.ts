@@ -24,7 +24,7 @@ export const tableCutInventory = (config: Config, preparedParts?: Part[]) => {
       sources[name] = { kind: 'tool', selectionId: id, tool: project.tool, part: source.name, perCopy: source.count }
     }
   })
-  if (parts.reduce((count, part) => count + part.count, 0) > 256) throw new TableCutJobError('part-limit', 'Стол и выбранная оснастка превышают предел 256 деталей. Уменьшите количество или удалите оснастку.')
+  if (parts.reduce((count, part) => count + part.count, 0) > 256) throw new TableCutJobError('part-limit', 'Слишком много деталей для одной раскладки. Уменьшите количество столов или оснастки.')
   return { tableParts, parts, sources, selections, stock: { material: 'steel' as const, thickness: config.thickness } }
 }
 

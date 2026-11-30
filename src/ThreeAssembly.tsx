@@ -173,7 +173,7 @@ export function ThreeAssembly({ config, resetToken, dark, parts, assembly, nesti
     resetCamera={reset}
     initialExtent={Math.max(config.length, config.width)}
     ariaLabel={nesting ? 'Интерактивная 3D-раскладка на листах' : 'Интерактивная 3D-сборка сварочного стола'}
-    errorMessage="3D-рендеринг недоступен в этом браузере. 2D-раскладка и экспорт по-прежнему доступны."
+    errorMessage="3D-просмотр недоступен. Используйте 2D-чертёж или раскрой."
     hostClassName="three-canvas"
     errorClassName="three-loading"
     renderHoles={nesting ? true : config.renderHoles}

@@ -15,7 +15,7 @@ export const toolPartsArchive = (project: ToolProject, table: Pick<Config, 'thic
 
 export const toolArchive = (project: ToolProject, result: NestingResult, key: string, table: Pick<Config, 'thickness'>) => {
   parseToolProject(projectJson(project))
-  if (!validProjectLayout(project, table, result, key)) throw new ToolProjectError('invalid-layout', 'Раскладка неполна, устарела или не соответствует текущему проекту')
+  if (!validProjectLayout(project, table, result, key)) throw new ToolProjectError('invalid-layout', 'Раскладка изменилась. Рассчитайте её заново.')
   const zip = new JSZip()
   for (const index of [...new Set(result.placements.map(placement => placement.sheet))].sort((a, b) => a - b))
     zip.file(`Лист_${index + 1}.dxf`, nativeDxfForNestedSheet(result.placements.filter(placement => placement.sheet === index)))

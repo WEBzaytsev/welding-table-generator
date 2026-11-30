@@ -64,7 +64,7 @@ export const createNestingJob = (input: unknown): NestingJobStatusDto => {
       if (message.run.result.validation.valid) job.status = 'done'
       else {
         job.status = 'error'
-        job.error = { code: 'invalid-layout', message: 'Раскладка неполная или устарела. Подготовьте её заново.' }
+        job.error = { code: 'invalid-layout', message: 'Раскладка изменилась. Рассчитайте её заново.' }
       }
       return
     }
@@ -92,7 +92,7 @@ export const createNestingJob = (input: unknown): NestingJobStatusDto => {
 
 const requireJob = (id: string) => {
   const job = jobs.get(id)
-  if (!job) throw Object.assign(new Error('Раскладка не найдена или уже удалена. Подготовьте её заново.'), { code: 'job-not-found', status: 404 })
+  if (!job) throw Object.assign(new Error('Раскладка больше недоступна. Рассчитайте её заново.'), { code: 'job-not-found', status: 404 })
   job.touchedAt = Date.now()
   return job
 }
@@ -125,7 +125,7 @@ const exportable = (id: string) => {
   const job = requireJob(id)
   const run = job.run
   if (!run || run.phase !== 'nesting' || !run.result.validation.valid || run.result.unplaced.length || !run.result.placements.length || !validateTableCut(job.config, run.result, run.stock))
-    throw Object.assign(new Error('Нет полной проверенной раскладки для экспорта.'), { code: 'invalid-layout', status: 409 })
+    throw Object.assign(new Error('Раскладка изменилась. Рассчитайте её заново.'), { code: 'invalid-layout', status: 409 })
   return { job, run }
 }
 

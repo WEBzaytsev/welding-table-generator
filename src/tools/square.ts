@@ -15,7 +15,7 @@ export function squareParts(config: SquareConfig, thickness: number): Fabricatio
     const value = config[key], { min, max } = squareLimits[key]
     if (!Number.isFinite(value) || value < min || value > max) throw new Error(`Параметр угольника ${key} должен быть от ${min} до ${max} мм`)
   }
-  if (!Number.isFinite(thickness) || thickness < 4 || thickness > 12) throw new Error('Толщина стола для угольника должна быть от 4 до 12 мм')
+  if (!Number.isFinite(thickness) || thickness < 4 || thickness > 12) throw new Error('Угольник не подходит для текущих параметров стола. Измените параметры стола или удалите угольник из раскроя.')
   const { length, width, armWidth, holeDiameter, endOffset } = config
   if (armWidth >= Math.min(length, width)) throw new Error('Плечи угольника должны оставлять открытый внутренний угол')
   const vertices = [{ x: 0, y: 0 }, { x: length, y: 0 }, { x: length, y: armWidth }, { x: armWidth, y: armWidth }, { x: armWidth, y: width }, { x: 0, y: width }]

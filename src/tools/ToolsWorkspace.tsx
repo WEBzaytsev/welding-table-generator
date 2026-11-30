@@ -1,18 +1,17 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { GeneratorShell, NumberField, ParameterGroup, ProductionEstimate, ProjectActions, VisualizationSettings, type ViewMode, type VisualSettings } from '../GeneratorWorkspace'
+import { GeneratorShell, NumberField, ParameterGroup, VisualizationSettings, type ViewMode, type VisualSettings } from '../GeneratorWorkspace'
 import { PartsLayout } from '../PartsLayout'
 import { display, mmPerInch, projectConfig, readDisplay, type Config } from '../model'
-import { copyText, downloadFile } from '../projectIO'
-import { tableProjectQuery } from '../tableProject'
+
 import { Icon } from '../Icon'
 
 import { extensionLimits, type ExtensionConfig } from './extension'
 import { squareLimits, type SquareConfig } from './square'
 import { compactExtensionLimits, type CompactExtensionConfig } from './compactExtension'
-import { viseModuleLimits, viseSlotSetback, type ViseModuleConfig } from './viseModule'
+import { viseModuleLimits, type ViseModuleConfig } from './viseModule'
 import { cornerBracketLimits, type CornerBracketConfig } from './cornerBracket'
 import { defaultToolProject, toolDefaults, toolIds, isToolId, projectJson, projectKey, projectAtTable, resetToolProject, toolLabels, type ToolId, type ToolProject } from './project'
-import { downloadFromApi, previewTool } from '../serverApi'
+import { previewTool } from '../serverApi'
 import type { ToolPreviewDto } from '../apiContracts'
 
 const ToolAssembly3d = lazy(() => import('./ToolAssembly3d').then(module => ({ default: module.ToolAssembly3d })))
@@ -38,24 +37,16 @@ const sizeLabels: Record<ToolDimension, string> = {
 }
 
 const sizeLimits = { extension: extensionLimits, compactExtension: compactExtensionLimits, square: squareLimits, cornerBracket: cornerBracketLimits, viseModule: viseModuleLimits }
-const toolSummaries: Record<ToolId, string> = {
-  extension: 'Семь плоских деталей · клиновые стенки с окнами · два поперечных ребра',
-  compactExtension: 'Три пластины · центральное ребро с окнами · один монтажный торец',
-  square: 'Одна плоская Г-образная пластина · три монтажных отверстия · без гибки',
-  cornerBracket: 'Три плоские детали · две перпендикулярные стенки · открытая диагональная сторона',
-  viseModule: 'Пять пластин · восемь радиальных пазов для тисков · монтажная сетка по столу',
-}
-
 export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, onDismissNotice, units, onUnits, visual, onVisual, tableConfig, onAddToTable }: ToolsWorkspaceProps) {
   const [initial] = useState(() => {
     let saved: string | null = null
     try {
       saved = new URLSearchParams(location.search).get('toolProject') ?? localStorage.getItem(storageKey)
       const raw = saved ? JSON.parse(saved) as ToolProject : defaultToolProject
-      if (!isToolId(raw.tool) || !raw.size || !raw.sheet) throw new Error('Некорректный файл проекта инструмента')
+      if (!isToolId(raw.tool) || !raw.size || !raw.sheet) throw new Error()
       return { project: projectAtTable(raw, tableConfig), notice: '' }
-    } catch (error) {
-      return { project: projectAtTable(defaultToolProject, tableConfig), notice: `Проект инструмента не загружен: ${error instanceof Error ? error.message : 'хранилище недоступно'}.` }
+    } catch {
+      return { project: projectAtTable(defaultToolProject, tableConfig), notice: 'Не удалось восстановить параметры инструмента. Используются начальные значения.' }
     }
   })
   const [storedProject, setProject] = useState<ToolProject>(initial.project)
@@ -79,11 +70,10 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
   useEffect(() => {
     if (previewError) return
     try { localStorage.setItem(storageKey, projectJson(project)); localStorage.setItem(`${storageKey}.${project.tool}`, projectJson(project)) }
-    catch { setMessage('Автосохранение в браузере недоступно. Сохраните проект в файл.') }
+    catch { setMessage('Автосохранение в браузере недоступно.') }
   }, [key, previewError])
   const layout = preview?.layout
-  const summary = preview?.summary
-  const admissionError = previewError || preview?.admissionError?.message
+  const admissionError = Boolean(previewError || preview?.admissionError)
   const factor = units === 'mm' ? 1 : mmPerInch, unitLabel = units === 'mm' ? 'мм' : 'дюйм'
 
   const apply = (candidate: ToolProject) => {
@@ -102,7 +92,7 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
       const next = projectAtTable(raw, tableConfig)
       if (next.tool !== id) throw new Error('Тип сохранённой оснастки не совпадает с выбранным изделием')
       if (apply(next)) setReset(value => value + 1)
-    } catch (error) { setMessage(`Инструмент не загружен: ${error instanceof Error ? error.message : 'хранилище недоступно'}`) }
+    } catch { setMessage('Не удалось восстановить параметры этого инструмента. Используются начальные значения.') }
   }
   const applySize = (name: ToolDimension, value: number) => {
     const next = readDisplay(value, units)
@@ -120,7 +110,7 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
     setPreviewError('')
     if (apply(next)) {
       setReset(value => value + 1)
-      setMessage(`Параметры «${toolLabels[next.tool]}» сброшены. Настройки листа сохранены.`)
+      setMessage(`Параметры «${toolLabels[next.tool]}» сброшены.`)
     }
   }
   const sizeField = (name: ToolDimension) => {
@@ -133,40 +123,23 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
     return <NumberField key={`${project.tool}:${name}`} label={label} readOnly={readOnly} value={String(Number(display(value, units, 3)))} min={range.min / factor} max={range.max / factor} step={range.step / factor}
       onValue={value => applySize(name, value)} />
   }
-  const share = async () => {
-    const url = new URL(location.href)
-    url.search = tableProjectQuery(tableConfig).toString()
-    url.searchParams.set('toolProject', projectJson(project))
-    url.searchParams.set('workspace', 'tools'); url.searchParams.set('view', view)
-    try { await copyText(url.toString()); setMessage('Ссылка на проект оснастки скопирована.') }
-    catch { setMessage('Нет доступа к буферу обмена. Сохраните проект в файл.') }
-  }
-  const open = async (file: File) => {
-    try {
-      const raw: unknown = JSON.parse(await file.text())
-      const accepted = await previewTool(raw, projectConfig(tableConfig))
-      if (apply(accepted.project)) { setReset(value => value + 1); setMessage('Проект инструмента открыт.') }
-    }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Не удалось открыть проект') }
-  }
   return <GeneratorShell workspace="tools" onWorkspace={value => { if (value === 'table') onBack() }} dark={dark} onTheme={onTheme} units={units} onUnits={onUnits} view={view}
     onView={onView} notice={message || notice} onDismissNotice={() => { setMessage(''); onDismissNotice() }}
     settings={<>
       <>
-        <section className="fixture-card"><h3>Инструмент</h3><label className="field"><span>Выберите изделие</span><select aria-label="Выбрать изделие" value={project.tool} onChange={event => { const value = event.target.value; if (isToolId(value)) selectTool(value) }}>{toolIds.map(id => <option key={id} value={id}>{toolLabels[id]}</option>)}</select></label><p className="grid-summary">{toolSummaries[project.tool]}</p></section>
+        <section className="fixture-card"><h3>Инструмент</h3><label className="field"><span>Выберите изделие</span><select aria-label="Выбрать изделие" value={project.tool} onChange={event => { const value = event.target.value; if (isToolId(value)) selectTool(value) }}>{toolIds.map(id => <option key={id} value={id}>{toolLabels[id]}</option>)}</select></label></section>
         <ParameterGroup title={<>Размеры ({unitLabel})</>} defaultOpen><div className="fields">{sizeField('length')}{sizeField('width')}{project.tool === 'square' ? sizeField('armWidth') : sizeField('height')}</div></ParameterGroup>
-        {project.tool === 'viseModule' && <><ParameterGroup title={<>Монтажная сетка стола ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('holePitch')}{sizeField('holeInset')}</div><p>Диаметр, шаг, начало от края и схема «{project.size.grid === 'square' ? 'квадратная' : 'диагональная'}» берутся из генератора стола. На монтажной стенке строится полная совпадающая сетка с отсчётом вниз от рабочей поверхности; отверстия не смещаются и не удаляются ради размещения. Нижние боковые ряды ограничены криволинейным профилем.</p></ParameterGroup><ParameterGroup title={<>Пазы тисков и установочные соединения ({unitLabel})</>}><div className="fields">{sizeField('slotWidth')}{sizeField('slotInnerRadius')}{sizeField('tipHeight')}{sizeField('tabWidth')}{sizeField('clearance')}</div><p>Восемь отдельных скруглённых пазов с шагом 45° и центральное круглое отверстие. Каждый внешний скруглённый конец останавливается за {display(viseSlotSetback, units, 3)} {unitLabel} до границы пластины по своему лучу; диагонали квадратной верхней пластины заканчиваются на таком же расстоянии от углов. Длины пазов пересчитываются вместе с размером пластины. Расстояние измеряется вдоль оси каждого паза, а не перпендикулярно стороне.</p></ParameterGroup></>}
-        {project.tool === 'square' && <ParameterGroup title={<>Монтажные отверстия ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('endOffset')}</div><p>Одно отверстие у внутреннего угла и по одному у каждого свободного конца. Центр углового отверстия отстоит от обеих наружных кромок на половину ширины плеча. Сверьте полученные межцентровые расстояния со своим столом.</p></ParameterGroup>}
-        {project.tool === 'compactExtension' && <><ParameterGroup title={<>Сетка оснастки ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('holePitch')}{sizeField('holeInset')}</div><p>Начала сетки на рабочей поверхности и монтажном торце зафиксированы относительно краёв. Первый торцевой ряд отсчитывается вниз от рабочей поверхности в сборе. Конфликтующие отверстия отклоняются, а не смещаются и не удаляются.</p></ParameterGroup><ParameterGroup title={<>Центральное ребро и установочные соединения ({unitLabel})</>}><div className="fields">{sizeField('tipHeight')}{sizeField('taperRun')}{sizeField('windowInset')}{sizeField('windowRadius')}{sizeField('tabWidth')}{sizeField('clearance')}</div><p>Отступ окон задаёт ширину материала по периметру. Диагональные перемычки между соседними окнами: {display(project.size.windowInset * 2, units, 3)} {unitLabel}.</p></ParameterGroup></>}
-        {project.tool === 'cornerBracket' && <><ParameterGroup title={<>Монтажные отверстия и паз ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('holePitch')}{sizeField('slotLength')}</div><p>Девять отверстий основания образуют треугольную сетку без позиции во внутреннем углу; в одной стенке три отверстия, в другой — один скруглённый паз. Ширина паза равна диаметру отверстия.</p></ParameterGroup><ParameterGroup title={<>Профиль и установочные соединения ({unitLabel})</>}><div className="fields">{sizeField('cornerCut')}{sizeField('tipWidth')}{sizeField('tabWidth')}{sizeField('clearance')}</div><p>Внутренний угловой вырез проходит через основание и обе стенки. При значении 60 мм материал каждой стенки начинается в 60 мм от общего угла.</p></ParameterGroup></>}
+        {project.tool === 'viseModule' && <><ParameterGroup title={<>Монтажная сетка стола ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('holePitch')}{sizeField('holeInset')}</div><p>Совпадает с сеткой текущего стола.</p></ParameterGroup><ParameterGroup title={<>Пазы тисков и установочные соединения ({unitLabel})</>}><div className="fields">{sizeField('slotWidth')}{sizeField('slotInnerRadius')}{sizeField('tipHeight')}{sizeField('tabWidth')}{sizeField('clearance')}</div></ParameterGroup></>}
+        {project.tool === 'square' && <ParameterGroup title={<>Монтажные отверстия ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('endOffset')}</div></ParameterGroup>}
+        {project.tool === 'compactExtension' && <><ParameterGroup title={<>Сетка оснастки ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('holePitch')}{sizeField('holeInset')}</div><p>Отступ задаётся от краёв рабочей поверхности и монтажного торца.</p></ParameterGroup><ParameterGroup title={<>Центральное ребро и установочные соединения ({unitLabel})</>}><div className="fields">{sizeField('tipHeight')}{sizeField('taperRun')}{sizeField('windowInset')}{sizeField('windowRadius')}{sizeField('tabWidth')}{sizeField('clearance')}</div></ParameterGroup></>}
+        {project.tool === 'cornerBracket' && <><ParameterGroup title={<>Монтажные отверстия и паз ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('holePitch')}{sizeField('slotLength')}</div></ParameterGroup><ParameterGroup title={<>Профиль и установочные соединения ({unitLabel})</>}><div className="fields">{sizeField('cornerCut')}{sizeField('tipWidth')}{sizeField('tabWidth')}{sizeField('clearance')}</div></ParameterGroup></>}
 
       </>
     </>}
-    settingsFooter={<div className="tool-add-action"><NumberField label="Количество" value={project.copies} min={1} max={10} step={1} onValue={copies => apply({ ...project, copies })} /><button disabled={Boolean(admissionError) || !preview} onClick={() => preview && onAddToTable(preview.project)}><Icon name="plus" size={14} />Добавить в раскрой</button>{admissionError && <p role="alert" className="socket-error">{admissionError}</p>}</div>}
+    settingsFooter={<div className="tool-add-action"><NumberField label="Количество" value={project.copies} min={1} max={10} step={1} onValue={copies => apply({ ...project, copies })} /><button disabled={admissionError || !preview} onClick={() => preview && onAddToTable(preview.project)}><Icon name="plus" size={14} />Добавить в раскрой</button>{admissionError && <p role="alert" className="socket-error">Параметры не подходят друг другу. Измените размеры стола или инструмента.</p>}</div>}
     visualization={<VisualizationSettings value={visual} onChange={onVisual} />}
-    production={summary && <ProductionEstimate summary={summary} units={units} />}
-    actions={onClose => <ProjectActions subject="инструмента" onOpen={file => { onClose(); void open(file) }} onSave={() => downloadFile(JSON.stringify(project, null, 2), `проект-инструмента-${project.tool}.wtool`)} onShare={() => { onClose(); void share() }} disabled={Boolean(previewError)} fabrication={{ kind: 'parts', onZip: () => void downloadFromApi('/api/export/tool-parts.zip', { project, table: projectConfig(tableConfig) }).catch(error => setMessage(error instanceof Error ? error.message : 'Не удалось создать ZIP-архив.')), onDxf: () => void downloadFromApi('/api/export/tool.dxf', { project, table: projectConfig(tableConfig) }).catch(error => setMessage(error instanceof Error ? error.message : 'Не удалось создать DXF.')) }} />}>
-    {previewError ? <div className="three-loading socket-error" role="alert"><div className="tool-recovery"><p>{previewError} Перед изготовлением измените параметры стола или инструмента либо сбросьте этот инструмент.</p><button className="secondary" onClick={resetCurrentTool}>Сбросить параметры инструмента</button></div></div>
+    >
+    {previewError ? <div className="three-loading socket-error" role="alert"><div className="tool-recovery"><p>Параметры не подходят друг другу. Измените размеры стола или инструмента либо сбросьте инструмент.</p><button className="secondary" onClick={resetCurrentTool}>Сбросить параметры инструмента</button></div></div>
       : !preview || !layout ? <div className="three-loading" role="status">Подготавливаем чертёж…</div>
       : view === '2d' ? <PartsLayout layout={layout} units={units} label={`Интерактивная 2D-раскладка деталей: ${toolLabels[project.tool]}`} resetToken={reset} />
       : <><div className="drawing-frame"><Suspense fallback={<div className="three-loading">Загрузка 3D…</div>}><ToolAssembly3d project={preview.project} parts={preview.parts} placements={preview.assembly} envelope={preview.envelope} weights={preview.weights} dark={dark} units={units} resetToken={reset} {...visual} /></Suspense></div></>}

@@ -80,7 +80,7 @@ export const cornerBracketParts = (config: CornerBracketConfig, thickness: numbe
     const value = config[key], { min, max } = cornerBracketLimits[key]
     if (!Number.isFinite(value) || value < min || value > max) throw new Error(`Параметр углового кронштейна ${key} должен быть от ${min} до ${max} мм`)
   }
-  if (!Number.isFinite(thickness) || thickness < 4 || thickness > 12) throw new Error('Толщина стола для углового кронштейна должна быть от 4 до 12 мм')
+  if (!Number.isFinite(thickness) || thickness < 4 || thickness > 12) throw new Error('Угловой кронштейн не подходит для текущих параметров стола. Измените параметры стола или удалите кронштейн из раскроя.')
   const { length, width, height, holeDiameter, holePitch, slotLength, cornerCut, tipWidth, tabWidth, clearance } = config
   if (cornerCut >= Math.min(length, width) / 2 || tipWidth >= Math.min(length, width) / 2) throw new Error('Срезы углов должны оставлять две длинные опорные кромки и открытую диагональную сторону')
   if (slotLength <= holeDiameter) throw new Error('Длина паза для струбцины должна быть больше его ширины')

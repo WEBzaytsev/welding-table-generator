@@ -44,53 +44,6 @@ export function VisualizationSettings({ value, onChange }: { value: VisualSettin
   </div>
 }
 
-type Estimate = { kg: number; cut: number; holes: number; engraving?: number; fit: boolean }
-export function ProductionEstimate({ summary, units, error }: { summary: Estimate; units: Config['units']; error?: string | null }) {
-  const amount = (value: number, conversion: number) => (units === 'mm' ? value : value * conversion).toFixed(1)
-  return <section className="production-card">
-    <h3>Оценка изготовления</h3>
-    {error ? <p className="socket-error">Оценка недоступна: исправьте геометрию деталей.</p> : <>
-      <div className="estimate">
-        <div><span>Масса</span><strong>{amount(summary.kg, 2.20462)}<small>{units === 'mm' ? 'кг' : 'фунт'}</small></strong></div>
-        <div><span>Длина реза</span><strong>{amount(summary.cut, 3.28084)}<small>{units === 'mm' ? 'м' : 'фут'}</small></strong></div>
-      </div>
-      <div className="estimate-extra"><span>Отверстия <b>{summary.holes}</b></span>{Boolean(summary.engraving) && <span>Гравировка <b>{amount(summary.engraving!, 3.28084)} {units === 'mm' ? 'м' : 'фут'}</b></span>}</div>
-      {!summary.fit && <p className="no-fit">Некоторые детали не помещаются на выбранный лист раскроя.</p>}
-    </>}
-  </section>
-}
-
-type FabricationActions = { kind: 'parts'; onZip: () => void; onDxf: () => void; onOpenSheets?: () => void }
-export function ProjectActions({ onOpen, onSave, onShare, fabrication, disabled = false, subject = 'стола' }: { onOpen: (file: File) => void; onSave: () => void; onShare: () => void; fabrication: FabricationActions; disabled?: boolean; subject?: 'стола' | 'инструмента' }) {
-  const input = useRef<HTMLInputElement>(null)
-  return <section className="exports">
-    <h3>Редактируемый проект</h3>
-    <input ref={input} hidden type="file" accept=".wtable,.wtool,application/json,.json" onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) onOpen(file) }} />
-    <div className="project-file-actions">
-      <button className="secondary" title="Открыть редактируемый проект" onClick={() => input.current?.click()}><Icon name="folder" />Открыть</button>
-      <button className="secondary" title="Сохранить редактируемый проект" disabled={disabled} onClick={onSave}><Icon name="save" />Сохранить</button>
-      <button className="secondary" title="Поделиться ссылкой на проект" disabled={disabled} onClick={onShare}><Icon name="share" />Поделиться</button>
-    </div>
-    <h3>DXF для производства</h3>
-    <button className="zip" disabled={disabled} onClick={fabrication.onZip}><Icon name="archive" size={20} /><span>DXF деталей {subject}<small>Отдельные DXF · ZIP без служебных файлов</small></span><Icon name="download" /></button>
-    <button className="dxf secondary" disabled={disabled} onClick={fabrication.onDxf}><Icon name="download" />Один DXF {subject} <span className="action-note">Без раскладки</span></button>
-    {fabrication.onOpenSheets && <><button className="zip" disabled={disabled} onClick={fabrication.onOpenSheets}><Icon name="layers" size={20} /><span>Открыть раскрой<small>Проверенные DXF листов · стол и оснастка</small></span></button><p>В «Раскрое» можно скачать выбранный лист как DXF или все листы одним архивом только из DXF.</p></>}
-    {disabled && <p className="socket-error" role="status">Перед сохранением или экспортом завершите проверку проекта либо исправьте геометрию.</p>}
-  </section>
-}
-
-function ProjectInfo({ children }: { children?: ReactNode }) {
-  return <details className="legal-disclosure">
-    <summary>О проекте и правовая информация<Icon name="chevron" size={14} /></summary>
-    <div className="legal-content">
-      <p>Это независимая реализация с нуля, повторяющая рабочий процесс общедоступного генератора. Она не связана с автором исходного проекта и не одобрена им.</p>
-      <p>Модели, раскладки и DXF-файлы носят справочный характер. Перед ЧПУ- или лазерной резкой поручите специалисту проверить размеры, припуск на ширину реза и прочность конструкции.</p>
-      <a href="https://welding-table-generator.com/" target="_blank" rel="noopener noreferrer">Исходный проект ↗</a>
-      {children}
-    </div>
-  </details>
-}
-
 export function WorkspaceDialog({ id, title, open, onClose, className, children }: { id: string; title: string; open: boolean; onClose: () => void; className: string; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -117,9 +70,9 @@ function Preferences({ dark, onTheme, units, onUnits }: PreferencesProps) {
 
 type ShellProps = PreferencesProps & {
   workspace: 'table' | 'tools'; onWorkspace: (workspace: 'table' | 'tools') => void
-  settings: ReactNode; settingsFooter?: ReactNode; production: ReactNode; actions: (onClose: () => void) => ReactNode; visualization: ReactNode
+  settings: ReactNode; settingsFooter?: ReactNode; visualization: ReactNode
   view: ViewMode; onView: (view: ViewMode) => void
-  children: ReactNode; notice: string; onDismissNotice: () => void; seo?: ReactNode
+  children: ReactNode; notice: string; onDismissNotice: () => void
 }
 export function useWideWorkspace() {
   const [wide, setWide] = useState(() => matchMedia('(min-width: 1024px)').matches)
@@ -133,16 +86,16 @@ export function useWideWorkspace() {
   return wide
 }
 
-export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, onUnits, settings, settingsFooter, production, actions, visualization, view, onView, children, notice, onDismissNotice, seo }: ShellProps) {
+export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, onUnits, settings, settingsFooter, visualization, view, onView, children, notice, onDismissNotice }: ShellProps) {
   const wide = useWideWorkspace()
   const [parametersVisible, setParametersVisible] = useState(true)
   const [parametersDialog, setParametersDialog] = useState(false)
-  const [projectOpen, setProjectOpen] = useState(false)
+
   const docked = wide && view !== 'sheet'
   const dismiss = useRef(onDismissNotice)
   dismiss.current = onDismissNotice
   useEffect(() => { if (notice) { const timer = window.setTimeout(() => dismiss.current(), 6000); return () => clearTimeout(timer) } }, [notice])
-  useEffect(() => { setProjectOpen(false); setParametersDialog(false) }, [view, wide])
+  useEffect(() => { setParametersDialog(false) }, [view, wide])
   const preferences = { dark, onTheme, units, onUnits }
   const parameters = <div className="settings-scroll">{settings}</div>
   return <main className="app-shell" data-panel={docked && parametersVisible ? 'open' : 'closed'}>
@@ -155,7 +108,7 @@ export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, o
         <button className="settings-toggle" title="Параметры" aria-controls={docked ? 'settings-panel' : 'parameters-dialog'} aria-expanded={docked ? parametersVisible : parametersDialog} onClick={() => docked ? setParametersVisible(value => !value) : setParametersDialog(true)}><Icon name="settings" /><span>Параметры</span></button>
       </div>
       <div className="header-preferences"><Preferences {...preferences} /></div>
-      <button className="project-toggle" aria-haspopup="dialog" aria-controls="project-dialog" onClick={() => setProjectOpen(true)}><Icon name="download" /><span>Скачать</span></button>
+
     </header>
     {docked ? <aside id="settings-panel" className="settings" data-open={parametersVisible} aria-hidden={!parametersVisible} aria-labelledby="settings-heading">
       <header className="panel-heading"><h2 id="settings-heading">Параметры</h2><button className="icon" aria-label="Закрыть параметры" onClick={() => setParametersVisible(false)}><Icon name="close" /></button></header>
@@ -168,8 +121,5 @@ export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, o
       <div className="workspace-content">{children}</div>
       {notice && <div className="notice" role="status"><span>{notice}</span><button aria-label="Закрыть сообщение" onClick={onDismissNotice}><Icon name="close" /></button></div>}
     </section>
-    <WorkspaceDialog id="project-dialog" title="Файлы проекта и DXF" className="project-dialog" open={projectOpen} onClose={() => setProjectOpen(false)}>
-      {actions(() => setProjectOpen(false))}{production}<ProjectInfo>{seo}</ProjectInfo>
-    </WorkspaceDialog>
   </main>
 }

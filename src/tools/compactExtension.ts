@@ -53,7 +53,7 @@ const assertConfig = (config: CompactExtensionConfig, thickness: number) => {
     if (!Number.isFinite(value) || value < min || value > max)
       throw new FabricationError('invalid-dimensions', `Параметр компактного расширения ${key} должен быть от ${min} до ${max} мм`, { field: key, min, max })
   }
-  if (!Number.isFinite(thickness) || thickness < 4 || thickness > 9) throw new FabricationError('invalid-dimensions', 'Толщина стола должна быть от 4 до 9 мм для компактного расширения.', { field: 'thickness' })
+  if (!Number.isFinite(thickness) || thickness < 4 || thickness > 9) throw new FabricationError('invalid-dimensions', 'Компактное расширение не подходит для текущих параметров стола. Измените параметры стола или удалите расширение из раскроя.', { field: 'thickness' })
   if (config.tipHeight >= config.height || config.tipHeight <= thickness + 2 * config.windowInset + 2 * config.windowRadius
     || config.taperRun >= config.length / 2 || config.tabWidth + config.clearance >= (config.height - thickness) / 3)
     throw new FabricationError('invalid-dimensions', 'Скос, окна и установочные соединения должны помещаться в габарит компактного расширения')
@@ -100,7 +100,7 @@ export const compactExtensionParts = (config: CompactExtensionConfig, thickness:
   // Keep the full hole inventory: incompatible stock/grid combinations fail rather than losing holes.
   if (topHoles.some(hole => Math.abs(hole.y - spineY) < (holeDiameter + thickness) / 2 + holeWeb)
     || mountHoles.some(hole => Math.abs(hole.x - spineY) < (holeDiameter + thickness) / 2 + holeWeb))
-    throw new FabricationError('hole-clearance', 'Сетка отверстий пересекает центральное ребро. Измените ширину, шаг или начало сетки; отверстия не будут удаляться автоматически.')
+    throw new FabricationError('hole-clearance', 'Сетка отверстий пересекает центральное ребро. Измените ширину, шаг или начало сетки.')
   const part = (name: CompactExtensionPartName, label: string, width: number, height: number, contours: Contour[], holes: Hole[]): Part => ({
     name, label, width, height, thickness, count: 1, contours, holes, slots: [],
   })

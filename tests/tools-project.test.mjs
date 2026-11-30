@@ -61,5 +61,5 @@ test('nested ZIP contains only sheet DXFs and rejects a tampered layout', async 
   const tampered = structuredClone(result)
   tampered.placements[0].translation.x = -1
   assert.equal(project.validProjectLayout(input, table, tampered, key), false)
-  assert.throws(() => toolExport.toolArchive(input, tampered, key, table), /неполна, устарела/)
+  assert.throws(() => toolExport.toolArchive(input, tampered, key, table), /Раскладка изменилась/)
 })

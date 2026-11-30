@@ -111,7 +111,7 @@ test('square batch nesting, sheet DXF, part DXF, JSON and actual ZIP agree and r
   assert.equal(validProjectLayout(projects.defaultToolProject, result, key), false)
   const tampered = structuredClone(result)
   tampered.placements[0].part.holes.pop()
-  assert.throws(() => toolExport.toolArchive(project, tampered, key, { thickness: stockOf(project.size) }), /неполна, устарела/)
+  assert.throws(() => toolExport.toolArchive(project, tampered, key, { thickness: stockOf(project.size) }), /Раскладка изменилась/)
   const strip = new DxfParser().parseSync(toolExport.toolStripDxf(project, { thickness: stockOf(project.size) }))
   assert.equal(strip.entities.filter(entity => entity.type === 'CIRCLE').length, 9)
   assert.equal(strip.entities.filter(entity => entity.type === 'LINE').length, 18)
