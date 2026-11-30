@@ -1,6 +1,6 @@
 import { engravingLines, type FabricationPart, type Part } from './geometry'
 import { readPart, type Config } from './model'
-import { nestingKey, nestingOptions, nestingParts } from './nestingSettings'
+import { nestingOptions, nestingParts } from './nestingSettings'
 import { validNestingInventory, type NestingJob, type NestingStock } from './nestingJob'
 import type { NestingResult } from './nesting'
 import { parseToolSelections, projectModelParts, toolSelectionsAtTable, toolLabels, type ToolId } from './tools/project'
@@ -11,9 +11,6 @@ export class TableCutJobError extends Error {
 }
 export type CutPartSource = { kind: 'table'; part: string; perCopy: number }
   | { kind: 'tool'; selectionId: string; tool: ToolId; part: string; perCopy: number }
-export type TableLayoutSnapshot = { key: string; result: NestingResult }
-export const tableLayoutKey = (config: Config) => nestingKey({ ...config, nestingTools: [] })
-
 /** Namespaces distinguish equal tool families and tool 'top' from table 'top'. Geometry is never rewritten. */
 export const tableCutInventory = (config: Config, preparedParts?: Part[]) => {
   const tableParts = nestingParts(config, preparedParts)
@@ -31,14 +28,7 @@ export const tableCutInventory = (config: Config, preparedParts?: Part[]) => {
   return { tableParts, parts, sources, selections, stock: { material: 'steel' as const, thickness: config.thickness } }
 }
 
-export const tableNestingJob = (config: Config, snapshot?: TableLayoutSnapshot): NestingJob => {
-  const { parts, tableParts } = tableCutInventory(config)
-  const options = nestingOptions(config)
-  const baseline = snapshot?.key === tableLayoutKey(config) ? snapshot.result : undefined
-  return { parts, options, stock: config.nestingTools.length
-    ? { kind: 'table-offcuts', tableParts, baseline }
-    : { kind: 'new-sheets' } }
-}
+export const tableNestingJob = (config: Config): NestingJob => ({ parts: tableCutInventory(config).parts, options: nestingOptions(config) })
 
 export const tableCutEngravings = (part: FabricationPart, config: Config) => {
   const name = readPart(part.name)
@@ -47,11 +37,6 @@ export const tableCutEngravings = (part: FabricationPart, config: Config) => {
 
 export const validateTableCut = (config: Config, result: NestingResult, stock: NestingStock): boolean => {
   try {
-    const inventory = tableCutInventory(config), options = nestingOptions(config)
-    if (config.nestingTools.length) {
-      if (stock.kind !== 'table-offcuts' || !validNestingInventory(inventory.tableParts, stock.baseline, options)) return false
-      options.maxSheets = stock.baseline.sheets.length
-    } else if (stock.kind !== 'new-sheets') return false
-    return validNestingInventory(inventory.parts, result, options)
+    return stock.kind === 'new-sheets' && validNestingInventory(tableCutInventory(config).parts, result, nestingOptions(config))
   } catch { return false }
 }

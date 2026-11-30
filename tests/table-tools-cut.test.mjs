@@ -16,12 +16,12 @@ before(async () => {
 after(async () => { await server?.close() })
 const table = (changes = {}) => ({ ...model.defaults, length: 800, width: 500, height: 100, tabWidth: 25, ribs: false, dogBones: false, showDimensions: false, ...changes })
 const selection = (id, tool, changes = {}) => ({ id, project: { ...tools.toolDefaults[tool], ...changes, size: { ...tools.toolDefaults[tool].size, ...changes.size } } })
-const baseline = c => nesting.nestParts(settings.nestingParts(c), { ...settings.nestingOptions(c), attempts: 12 })
-const finish = (c, base = baseline(c), attempts = 12) => {
-  const job = cut.tableNestingJob(c, { key: cut.tableLayoutKey(c), result: base })
+const tableOnly = c => nesting.nestParts(settings.nestingParts({ ...c, nestingTools: [] }), { ...settings.nestingOptions(c), attempts: 12 })
+const finish = (c, attempts = 12) => {
+  const job = cut.tableNestingJob(c)
   job.options.attempts = attempts
   const runs = [...jobs.searchNestingJob(job)]
-  assert.equal(runs[0].phase, 'nesting', 'the actual existing table layout must be reused')
+  assert.equal(runs[0].phase, 'nesting')
   return runs.at(-1)
 }
 
@@ -165,11 +165,10 @@ test('compact shared export records inherited stock and refuses the previous lay
   assert.throws(() => dxf.nestedArchive(changed, run.result, run.stock), error => error.code === 'invalid-layout')
 })
 
-test('complete mixed job fits existing stock and real ZIP preserves all circles, arcs and engraving', async () => {
+test('complete shared job and real ZIP preserve all circles, arcs and engraving', async () => {
   const c = table({ nestingTools: [selection('ext', 'extension'), selection('square', 'square', { copies: 2 }), selection('bracket', 'cornerBracket'), selection('compact', 'compactExtension', { copies: 2 }), selection('vise', 'viseModule')] })
-  const base = baseline(c), run = finish(c, base)
+  const run = finish(c)
   assert.equal(cut.validateTableCut(c, run.result, run.stock), true)
-  assert.ok(run.result.sheets.length <= base.sheets.length)
   const zip = await JSZip.loadAsync(await dxf.nestedArchive(c, run.result, run.stock).generateAsync({ type: 'nodebuffer' }))
   assert.deepEqual(Object.keys(zip.files).filter(name => !name.endsWith('/')), run.result.sheets.map(sheet => `Лист_${sheet.index + 1}.dxf`))
   for (const sheet of run.result.sheets) {
@@ -183,28 +182,24 @@ test('complete mixed job fits existing stock and real ZIP preserves all circles,
   assert.equal(new DxfParser().parseSync(dxf.fullDxf(c)).header.$INSUNITS, 4)
 })
 
-test('insufficient existing capacity blocks the whole job, including partially placed tools and an extra-sheet result', () => {
+test('shared search chooses enough sheets for the complete table and Tool inventory', () => {
   const c = table({ sheetLength: 1000, sheetWidth: 1000, nestingTools: [selection('many', 'extension', { copies: 10 })] })
-  const base = baseline(c), inventory = cut.tableCutInventory(c), run = finish(c, base, 2)
+  const base = tableOnly(c), inventory = cut.tableCutInventory(c), run = finish(c, 2)
   assert.equal(base.unplaced.length, 0)
   assert.ok(inventory.parts.reduce((n, p) => n + Math.abs(geometry.signedContourArea(p.contours[0])) * p.count, 0) > base.sheets.length * c.sheetLength * c.sheetWidth)
-  assert.ok(run.result.unplaced.length > 0)
+  assert.equal(run.result.unplaced.length, 0)
   assert.ok(run.result.placements.some(p => p.part.name.startsWith('tool:')))
-  assert.ok(run.result.sheets.length <= base.sheets.length)
-  assert.equal(cut.validateTableCut(c, run.result, run.stock), false)
-  assert.throws(() => dxf.nestedArchive(c, run.result, run.stock), error => error.code === 'invalid-layout')
-  const extra = nesting.nestParts(inventory.parts, { ...settings.nestingOptions(c), attempts: 1 })
-  assert.equal(extra.unplaced.length, 0)
-  assert.ok(extra.sheets.length > base.sheets.length)
-  assert.equal(cut.validateTableCut(c, extra, run.stock), false)
+  assert.ok(run.result.sheets.length > base.sheets.length)
+  assert.equal(cut.validateTableCut(c, run.result, run.stock), true)
+  assert.doesNotThrow(() => dxf.nestedArchive(c, run.result, run.stock))
 })
 
-test('export refuses stale tools, stock, quantities, duplicates, changed sheet arrays and tampered capacity', () => {
+test('export refuses stale tools, wrong stock, quantities, duplicates and changed sheet arrays', () => {
   const c = table({ nestingTools: [selection('square', 'square')] }), run = finish(c)
   assert.equal(cut.validateTableCut(c, run.result, run.stock), true)
   assert.equal(cut.validateTableCut({ ...c, thickness: 6 }, run.result, run.stock), false)
   assert.equal(cut.validateTableCut({ ...c, nestingTools: [selection('square', 'square', { copies: 2 })] }, run.result, run.stock), false)
-  assert.equal(cut.validateTableCut(c, run.result, { kind: 'new-sheets' }), false)
+  assert.equal(cut.validateTableCut(c, run.result, { kind: 'table-offcuts', baseline: tableOnly(c) }), false)
   const mutations = [
     r => { r.placements[0].part.holes.pop() },
     r => { r.placements[0].translation.x = -100 },
@@ -212,36 +207,29 @@ test('export refuses stale tools, stock, quantities, duplicates, changed sheet a
     r => { r.sheets[0].placements.pop() },
   ]
   for (const mutate of mutations) { const changed = structuredClone(run.result); mutate(changed); assert.equal(cut.validateTableCut(c, changed, run.stock), false) }
-  const stock = structuredClone(run.stock); stock.baseline.sheets.push({ index: 1, placements: [] })
-  assert.equal(cut.validateTableCut(c, run.result, stock), false)
-  const job = cut.tableNestingJob(c, { key: cut.tableLayoutKey(c), result: stock.baseline })
-  assert.throws(() => jobs.searchNestingJob(job).next(), error => error.code === 'stale-baseline')
   assert.equal(settings.nestingKey(c), settings.nestingKey({ ...c, units: 'inch', exploded: 75, showDimensions: true }))
 })
 
-test('table capacity failure rejects a mixed job instead of finishing on a table-only preview', () => {
+test('the first mixed result belongs to one complete table-and-Tool search', () => {
   const c = table({ sheetLength: 700, sheetWidth: 700, nestingTools: [selection('square', 'square')] })
   const job = cut.tableNestingJob(c)
-  job.options.attempts = 2
-  const iterator = jobs.searchNestingJob(job)
-  const first = iterator.next().value
-  assert.equal(first.phase, 'capacity')
-  assert.ok(first.result.unplaced.length > 0)
-  assert.throws(() => [...iterator], error => error.code === 'capacity-unavailable')
+  job.options.attempts = 1
+  const first = jobs.searchNestingJob(job).next().value
+  const names = new Set([...first.result.placements.map(item => item.part.name), ...first.result.unplaced.map(item => item.part.name)])
+  assert.equal(first.phase, 'nesting')
+  assert.equal(first.stock.kind, 'new-sheets')
+  assert.ok([...names].some(name => name.startsWith('tool:')))
+  assert.ok([...names].some(name => !name.startsWith('tool:')))
 })
 
-test('first-time mixed job exposes a non-exportable table-capacity phase before bounded shared search', () => {
+test('every pass searches the same complete inventory without a table-only phase', () => {
   const c = table({ nestingTools: [selection('square', 'square')] })
   const job = cut.tableNestingJob(c); job.options.attempts = 2
-  const it = jobs.searchNestingJob(job), first = it.next().value
-  assert.equal(first.phase, 'capacity')
-  assert.equal(first.result.placements.some(p => p.part.name.startsWith('tool:')), false)
-  assert.equal(cut.validateTableCut(c, first.result, { kind: 'new-sheets' }), false)
-  let last = first
-  for (const run of it) last = run
-  assert.equal(last.phase, 'nesting')
+  const runs = [...jobs.searchNestingJob(job)], last = runs.at(-1)
+  assert.equal(runs.length, 2)
+  assert.ok(runs.every(run => run.phase === 'nesting' && run.stock.kind === 'new-sheets'))
+  assert.ok(runs.every(run => [...run.result.placements, ...run.result.unplaced].some(item => item.part.name.startsWith('tool:'))))
   assert.equal(cut.validateTableCut(c, last.result, last.stock), true)
-  assert.ok(last.result.sheets.length <= last.stock.baseline.sheets.length)
 })
 
 test('automatic nesting completion requires a stable complete lower-bound result and retains a hard time limit', () => {
@@ -253,7 +241,6 @@ test('automatic nesting completion requires a stable complete lower-bound result
   assert.equal(jobs.automaticNestingFinish(run, 7, 59_999), undefined)
   assert.equal(jobs.automaticNestingFinish(run, 8, 59_999), 'converged')
   assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, unplaced: [{}] } }, 8, 60_000), 'time-limit')
-  assert.equal(jobs.automaticNestingFinish({ phase: 'capacity', result }, 8, 60_000), undefined)
 })
 
 test('actual shared Three sheet renderer keeps every mixed part and the same rigid placements as DXF', () => {

@@ -4,22 +4,15 @@ import { searchNesting, validateNesting, type NestingOptions, type NestingResult
 export type NestingJob = {
   parts: FabricationPart[]
   options: NestingOptions
-  stock: { kind: 'new-sheets' } | { kind: 'table-offcuts'; tableParts: FabricationPart[]; baseline?: NestingResult }
 }
-export type NestingStock = { kind: 'new-sheets' } | { kind: 'table-offcuts'; baseline: NestingResult }
-export type NestingRun = { phase: 'capacity'; result: NestingResult } | { phase: 'nesting'; result: NestingResult; stock: NestingStock }
+export type NestingStock = { kind: 'new-sheets' }
+export type NestingRun = { phase: 'nesting'; result: NestingResult; stock: NestingStock }
 export type NestingFinishReason = 'converged' | 'time-limit' | 'exhausted'
-export class NestingJobError extends Error {
-  readonly name = 'NestingJobError'
-  constructor(readonly code: 'stale-baseline' | 'capacity-unavailable', message: string) { super(message) }
-}
-const tableCapacityPasses = 48
 const stablePasses = 8
 const minimumPasses = 12
 const maximumComputeMs = 60_000
 
 export const automaticNestingFinish = (run: NestingRun, unchangedPasses: number, phaseElapsedMs: number): NestingFinishReason | undefined => {
-  if (run.phase !== 'nesting') return undefined
   const { result } = run
   if (result.validation.valid && result.placements.length > 0 && result.unplaced.length === 0
     && result.sheets.length === result.metrics.sheetLowerBound && result.stats.attempts >= minimumPasses && unchangedPasses >= stablePasses) return 'converged'
@@ -47,23 +40,8 @@ export const validNestingInventory = (parts: readonly FabricationPart[], result:
   return validateNesting(result.placements, options).valid
 }
 
-/** Reuse the same search, but never purchase another sheet to admit selected tools. */
+/** Table and Tool parts share one inventory, one sheet count and one placement search. */
 export function* searchNestingJob(job: NestingJob): Generator<NestingRun> {
-  if (job.stock.kind === 'new-sheets') {
-    for (const result of searchNesting(job.parts, job.options)) yield { phase: 'nesting', result, stock: job.stock }
-    return
-  }
-  let baseline = job.stock.baseline
-  if (baseline && !validNestingInventory(job.stock.tableParts, baseline, job.options)) throw new NestingJobError('stale-baseline', 'Раскладка стола устарела. Подготовьте её заново перед добавлением оснастки.')
-  if (!baseline) {
-    for (const result of searchNesting(job.stock.tableParts, { ...job.options, attempts: tableCapacityPasses })) {
-      baseline = result
-      yield { phase: 'capacity', result }
-    }
-  }
-  if (!baseline || !validNestingInventory(job.stock.tableParts, baseline, job.options)) throw new NestingJobError('capacity-unavailable', 'Стол не помещается на выбранных листах. Измените параметры стола или листов и попробуйте снова.')
-  const stock: NestingStock = { kind: 'table-offcuts', baseline }
-  for (const result of searchNesting(job.parts, { ...job.options, maxSheets: baseline.sheets.length })) {
-    yield { phase: 'nesting', result, stock }
-  }
+  const stock: NestingStock = { kind: 'new-sheets' }
+  for (const result of searchNesting(job.parts, job.options)) yield { phase: 'nesting', result, stock }
 }

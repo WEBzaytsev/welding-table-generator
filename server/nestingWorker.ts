@@ -10,9 +10,7 @@ const config = parseTableInput(workerData.project)
 const job = tableNestingJob(config)
 const iterator = searchNestingJob({ ...job, options: { ...job.options, attempts: 4096 } })
 let elapsedMs = 0
-let phaseElapsedMs = 0
 let last: NestingRun | undefined
-let lastPhase: NestingRun['phase'] | undefined
 let lastImprovements = 0
 let unchangedPasses = 0
 let finished = false
@@ -27,19 +25,16 @@ const advance = () => {
     let finishReason: NestingFinishReason | undefined
     if (!step.done) {
       last = step.value
-      if (last.phase !== lastPhase) {
-        lastPhase = last.phase
-        phaseElapsedMs = duration
+      if (last.result.stats.attempts === 1) {
+        lastImprovements = last.result.stats.improvements
+        unchangedPasses = 0
+      } else if (last.result.stats.improvements > lastImprovements) {
         lastImprovements = last.result.stats.improvements
         unchangedPasses = 0
       } else {
-        phaseElapsedMs += duration
-        if (last.result.stats.improvements > lastImprovements) {
-          lastImprovements = last.result.stats.improvements
-          unchangedPasses = 0
-        } else unchangedPasses++
+        unchangedPasses++
       }
-      finishReason = automaticNestingFinish(last, unchangedPasses, phaseElapsedMs)
+      finishReason = automaticNestingFinish(last, unchangedPasses, elapsedMs)
     } else finishReason = 'exhausted'
     finished = Boolean(step.done || finishReason)
     if (last) port.postMessage({ type: 'result', run: last, elapsedMs, done: finished, finishReason })
