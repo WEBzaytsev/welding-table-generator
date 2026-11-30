@@ -7,8 +7,8 @@ export class ServerApiError extends Error {
 const errorFrom = async (response: Response) => {
   try {
     const value = await response.json() as { error?: { code?: string; message?: string } }
-    return new ServerApiError(value.error?.code ?? 'request-failed', value.error?.message ?? `Ошибка сервера: ${response.status}`, response.status)
-  } catch { return new ServerApiError('request-failed', `Ошибка сервера: ${response.status}`, response.status) }
+    return new ServerApiError(value.error?.code ?? 'request-failed', value.error?.message ?? 'Не удалось выполнить действие. Попробуйте ещё раз.', response.status)
+  } catch { return new ServerApiError('request-failed', 'Не удалось выполнить действие. Попробуйте ещё раз.', response.status) }
 }
 
 const jsonRequest = async <Result>(url: string, body?: unknown, options: { method?: string; signal?: AbortSignal } = {}): Promise<Result> => {

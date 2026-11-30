@@ -92,7 +92,7 @@ export const rebuildAssembly = (runtime: AssemblyRuntime, config: Config, parts:
   runtime.assembly.position.y = config.height / 2
   const meshes = assembly.plates.map(placement => {
     const part = byName.get(placement.part)
-    if (!part) throw new Error(`Сервер вернул неизвестную деталь сборки: ${placement.part}`)
+    if (!part) throw new Error(`Не удалось построить 3D-сборку: неизвестная деталь ${placement.part}`)
     return plate(runtime, part, config, placement)
   })
   assembly.tubes.forEach(tube => {

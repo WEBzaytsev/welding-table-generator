@@ -43,7 +43,7 @@ const advance = () => {
     } else finishReason = 'exhausted'
     finished = Boolean(step.done || finishReason)
     if (last) port.postMessage({ type: 'result', run: last, elapsedMs, done: finished, finishReason })
-    else if (finished) port.postMessage({ type: 'error', error: { code: 'empty-result', message: 'Расчёт раскроя не вернул ни одного варианта.' } })
+    else if (finished) port.postMessage({ type: 'error', error: { code: 'empty-result', message: 'Не удалось разместить детали на выбранных листах. Измените параметры листов или попробуйте снова.' } })
   } catch (error) {
     finished = true
     port.postMessage({ type: 'error', error: errorDto(error, 'Не удалось рассчитать раскладку') })

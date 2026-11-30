@@ -44,7 +44,7 @@ export function ProductionEstimate({ summary, units, sheet, onSheetChange, error
   const amount = (value: number, conversion: number) => (units === 'mm' ? value : value * conversion).toFixed(1)
   return <section className="production-card">
     <h3>Оценка изготовления</h3>
-    {error ? <p className="socket-error">Расчёт недоступен, пока геометрия для изготовления некорректна.</p> : <>
+    {error ? <p className="socket-error">Оценка недоступна: исправьте геометрию деталей.</p> : <>
       <div className="estimate">
         <div><span>Масса</span><strong>{amount(summary.kg, 2.20462)}<small>{units === 'mm' ? 'кг' : 'фунт'}</small></strong></div>
         <div><span>Длина реза</span><strong>{amount(summary.cut, 3.28084)}<small>{units === 'mm' ? 'м' : 'фут'}</small></strong></div>

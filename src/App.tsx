@@ -90,7 +90,7 @@ export default function App() {
         if (JSON.stringify(projectConfig(value.config)) !== previewKey) setConfig(current => preserveView(value.config, current))
       }).catch(error => {
         if (controller.signal.aborted) return
-        setPreviewError({ code: error && typeof error === 'object' && 'code' in error ? String(error.code) : 'server-preview', message: error instanceof Error ? error.message : 'Сервер не рассчитал проект' })
+        setPreviewError({ code: error && typeof error === 'object' && 'code' in error ? String(error.code) : 'server-preview', message: error instanceof Error ? error.message : 'Не удалось подготовить проект' })
       })
     }, 120)
     return () => { clearTimeout(timer); controller.abort() }
@@ -218,7 +218,7 @@ export default function App() {
       const accepted = await previewTable(projectConfig(candidate))
       if (accepted.error) throw Object.assign(new Error(accepted.error.message), { code: accepted.error.code })
       setConfig(preserveView(accepted.config, config)); navigation.navigate({ workspace: 'table', view: 'sheet' })
-      setNotice('Оснастка выбрана. Экспорт останется недоступным, пока полная общая раскладка не поместится на листы.')
+      setNotice('Оснастка добавлена. Подготавливаем общую раскладку.')
     } catch (error) { reportError(error) }
   }
 
@@ -278,7 +278,7 @@ export default function App() {
                 <div className="fields">{numericInput('legEdgeOffset', 'От края', 0, 1000, 5)}{numericInput('legBottomOffset', 'От низа', 0, 1000, 5)}</div>
                 <p>Отверстий на угол: {config.legCols * config.legRows}, на обоих концах каждой юбки. Минимальный шаг для M{config.legBoltDiameter}: {numberLabel(config.legBoltDiameter * 1.5, 2)} {unitLabel}.</p>
               </> : <>
-                <div className="fields">{numericInput('legPlateSize', 'Размер пластины', 80, 400, 5)}<label className="field"><span>Толщина пластин и перемычек</span><output>{numberLabel(config.thickness, 2)} {unitLabel} — металл стола</output></label></div>
+                <div className="fields">{numericInput('legPlateSize', 'Размер пластины', 80, 400, 5)}</div>
                 <div className="fields"><label className="field"><span>Длина перемычки (авто)</span><output>{numberLabel(config.height - config.thickness, 2)} {unitLabel}</output></label><label className="field"><span>Ширина перемычки (авто)</span><output>{numberLabel(config.height * 0.3, 2)} {unitLabel}</output></label></div>
                 <div className="fields">{numericInput('legPlateHoleDiameter', 'Монтажное отверстие Ø', 1, 40, 1)}{numericInput('legPlateHoleSpacing', 'Шаг отверстий', 20, 350, 5)}</div>
                 <div className="fields">{numericInput('legProfileSize', 'Квадратная труба', 20, 200, 5)}{numericInput('legLength', 'Длина ножки ниже рамы', 100, 1500, 25)}</div>
@@ -308,8 +308,8 @@ export default function App() {
     visualization={<VisualizationSettings value={config} onChange={changes => setConfig(current => ({ ...current, ...changes }))} />}
     production={<fieldset className="table-settings"><ProductionEstimate summary={summary} units={config.units} sheet={{ length: config.sheetLength, width: config.sheetWidth }} error={geometryError?.message} onSheetChange={changes => { if (changes.length !== undefined) setNumeric('sheetLength', changes.length); if (changes.width !== undefined) setNumeric('sheetWidth', changes.width) }} /></fieldset>}
     actions={onClose => <ProjectActions onOpen={file => { onClose(); void open(file) }} onSave={save} onShare={() => { onClose(); void share() }} disabled={Boolean(geometryError)} fabrication={{ kind: 'parts', onZip: () => void downloadFromApi('/api/export/table-parts.zip', { project: projectConfig(config) }).catch(reportError), onDxf: () => void downloadFromApi('/api/export/table.dxf', { project: projectConfig(config) }).catch(reportError), onOpenSheets: () => { onClose(); setView('sheet') } }} />}
-    seo={<article className="seo"><div><h1>Бесплатный генератор сварочных столов — DXF-чертежи и 3D CAD</h1><p>Создайте параметрический сварочный стол. Расчёты выполняются на сервере; браузер показывает готовые 2D/3D-данные и производственные файлы.</p><h3>Системы оснастки D16 и D28</h3><p>Выберите D16/50, D28/100 либо задайте диаметр отверстий, шаг и начало сетки вручную. У квадратной и диагональной сеток фиксированные начала координат от краёв и рабочей поверхности столешницы и юбок.</p><h3>Скачать DXF-файлы сварочного стола</h3><p>DXF стола, отдельные DXF деталей и проверенные DXF листов раскроя скачиваются независимо от редактируемого файла проекта. Архивы для оператора содержат только DXF.</p></div></article>}>
-    {geometryError ? <div className="three-loading socket-error" role="alert" data-error-code={geometryError.code}>{geometryError.message}</div> : !preview || !layout ? <div className="three-loading" role="status">Расчёт проекта на сервере…</div> : view === '2d' ? <PartsLayout layout={layout} units={config.units} label="Интерактивный 2D-чертёж сварочного стола" resetToken={reset2dToken} getEngravings={part => preview.engravings[part.name] ?? []} onRemoveHole={(hole, part) => removeHole(hole, readPart(part.name))} />
+    seo={<article className="seo"><div><h1>Бесплатный генератор сварочных столов — DXF-чертежи и 3D CAD</h1><p>Создайте параметрический сварочный стол и получите 2D/3D-чертежи и DXF-файлы для производства.</p><h3>Системы оснастки D16 и D28</h3><p>Выберите D16/50, D28/100 либо задайте диаметр отверстий, шаг и начало сетки вручную. У квадратной и диагональной сеток фиксированные начала координат от краёв и рабочей поверхности столешницы и юбок.</p><h3>Скачать DXF-файлы сварочного стола</h3><p>DXF стола, отдельные DXF деталей и проверенные DXF листов раскроя скачиваются независимо от редактируемого файла проекта. Архивы для оператора содержат только DXF.</p></div></article>}>
+    {geometryError ? <div className="three-loading socket-error" role="alert" data-error-code={geometryError.code}>{geometryError.message}</div> : !preview || !layout ? <div className="three-loading" role="status">Подготавливаем чертёж…</div> : view === '2d' ? <PartsLayout layout={layout} units={config.units} label="Интерактивный 2D-чертёж сварочного стола" resetToken={reset2dToken} getEngravings={part => preview.engravings[part.name] ?? []} onRemoveHole={(hole, part) => removeHole(hole, readPart(part.name))} />
       : view === 'sheet' ? <TableSheetNesting config={config} dark={dark} onChange={changes => setConfig(current => ({ ...current, ...changes }))} onNotice={setNotice} />
       : <><div className="drawing-frame"><Suspense fallback={<div className="three-loading">Загрузка 3D…</div>}><ThreeAssembly config={config} parts={preview.parts} assembly={preview.assembly} resetToken={reset2dToken} dark={dark} /></Suspense></div></>}
   </GeneratorShell>

@@ -64,7 +64,7 @@ export const createNestingJob = (input: unknown): NestingJobStatusDto => {
       if (message.run.result.validation.valid) job.status = 'done'
       else {
         job.status = 'error'
-        job.error = { code: 'invalid-layout', message: 'Сервер отклонил итоговую раскладку как неполную или устаревшую.' }
+        job.error = { code: 'invalid-layout', message: 'Раскладка неполная или устарела. Подготовьте её заново.' }
       }
       return
     }
@@ -77,14 +77,14 @@ export const createNestingJob = (input: unknown): NestingJobStatusDto => {
     job.running = false
     job.busy = false
     job.status = 'error'
-    job.error = errorDto(error, 'Сбой серверного расчёта раскроя')
+    job.error = errorDto(error, 'Не удалось подготовить раскладку. Попробуйте ещё раз.')
   })
   worker.on('exit', code => {
     if (code !== 0 && job.status !== 'error') {
       job.running = false
       job.busy = false
       job.status = 'error'
-      job.error = { code: 'worker-exit', message: 'Серверный расчёт раскроя был остановлен.' }
+      job.error = { code: 'worker-exit', message: 'Подготовка раскладки прервана. Подготовьте её заново.' }
     }
   })
   return dto(job)
@@ -92,7 +92,7 @@ export const createNestingJob = (input: unknown): NestingJobStatusDto => {
 
 const requireJob = (id: string) => {
   const job = jobs.get(id)
-  if (!job) throw Object.assign(new Error('Расчёт не найден или уже удалён.'), { code: 'job-not-found', status: 404 })
+  if (!job) throw Object.assign(new Error('Раскладка не найдена или уже удалена. Подготовьте её заново.'), { code: 'job-not-found', status: 404 })
   job.touchedAt = Date.now()
   return job
 }

@@ -54,14 +54,14 @@ export function* searchNestingJob(job: NestingJob): Generator<NestingRun> {
     return
   }
   let baseline = job.stock.baseline
-  if (baseline && !validNestingInventory(job.stock.tableParts, baseline, job.options)) throw new NestingJobError('stale-baseline', 'Раскладка только стола устарела или некорректна. Перед добавлением оснастки пересчитайте стол.')
+  if (baseline && !validNestingInventory(job.stock.tableParts, baseline, job.options)) throw new NestingJobError('stale-baseline', 'Раскладка стола устарела. Подготовьте её заново перед добавлением оснастки.')
   if (!baseline) {
     for (const result of searchNesting(job.stock.tableParts, { ...job.options, attempts: tableCapacityPasses })) {
       baseline = result
       yield { phase: 'capacity', result }
     }
   }
-  if (!baseline || !validNestingInventory(job.stock.tableParts, baseline, job.options)) throw new NestingJobError('capacity-unavailable', 'Не удалось найти полную раскладку стола на заданных листах. Выбранная оснастка не раскладывалась. Перезапустите расчёт или измените параметры стола либо листов.')
+  if (!baseline || !validNestingInventory(job.stock.tableParts, baseline, job.options)) throw new NestingJobError('capacity-unavailable', 'Стол не помещается на выбранных листах. Измените параметры стола или листов и попробуйте снова.')
   const stock: NestingStock = { kind: 'table-offcuts', baseline }
   for (const result of searchNesting(job.parts, { ...job.options, maxSheets: baseline.sheets.length })) {
     yield { phase: 'nesting', result, stock }
