@@ -108,6 +108,7 @@ summary::-webkit-details-marker { display: none; }
 .panel-heading .icon { width: 32px; height: 32px; color: var(--muted); }
 .settings-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .settings-scroll p { overflow-wrap: anywhere; }
+.settings-footer { flex: none; padding: 12px 20px; border-top: 1px solid var(--border); background: var(--surface); }
 .table-settings { padding: 0; margin: 0; min-width: 0; border: 0; }
 .parameter-group { border-bottom: 1px solid var(--border); }
 .parameter-group > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; font-size: 13px; font-weight: 600; }
@@ -178,13 +179,11 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; padding: 0; accent-c
 .socket-error, .nesting-error { color: var(--error); }
 .work-area { grid-column: 1; grid-row: 2; position: relative; min-width: 0; min-height: 0; container-type: inline-size; }
 .workspace-content { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; }
-.tool-cut-bar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 112px auto; align-items: end; gap: 12px; min-width: 0; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
-.tool-cut-bar > div { min-width: 0; }
-.tool-cut-bar strong, .tool-cut-bar small { display: block; overflow-wrap: anywhere; }
-.tool-cut-bar small { margin-top: 4px; color: var(--muted); font-size: 11px; }
-.tool-cut-bar .field { margin: 0; }
-.tool-cut-bar > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 8px 14px; border-radius: 6px; background: var(--accent); color: white; }
-.tool-cut-bar > p { grid-column: 1 / -1; margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.tool-add-action { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: end; gap: 8px; }
+.tool-add-action .field { margin: 0; }
+.tool-add-action input, .tool-add-action > button { min-height: 44px; }
+.tool-add-action > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; border-radius: 6px; background: var(--accent); color: white; font-size: 12px; font-weight: 500; }
+.tool-add-action > p { grid-column: 1 / -1; margin: 0; font-size: 11px; overflow-wrap: anywhere; }
 .drawing-frame { position: relative; flex: 1; min-height: 0; background: var(--paper); }
 .drawing-viewport { display: grid; height: 100%; min-height: min-content; grid-template: 44px minmax(180px, 1fr) auto 44px / 56px minmax(0, 1fr); }
 .assembly-viewport { display: grid; height: 100%; min-height: min-content; grid-template: 44px minmax(180px, 1fr) 44px / 56px minmax(0, 1fr); }
@@ -326,8 +325,8 @@ dialog[open] { display: flex; flex-direction: column; }
 .dialog-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 24px; }
 .project-dialog { --dialog-width: 440px; }
 .settings-drawer { --dialog-width: 368px; }
-.settings-drawer .dialog-body { padding: 0; }
-.settings-drawer .settings-scroll { overflow: visible; }
+.settings-drawer .dialog-body { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.settings-drawer .settings-scroll { overflow: auto; }
 .mobile-preferences { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--border); }
 .mobile-preferences > span { flex: 1; color: var(--muted); font-size: 12px; }
 .sheet-dialog { --dialog-width: 400px; }
@@ -450,9 +449,6 @@ dialog[open] { display: flex; flex-direction: column; }
   .sheet-inputs input { flex: 1; width: 100%; }
 }
 @media (max-width: 600px) {
-  .tool-cut-bar { grid-template-columns: minmax(0, 1fr) auto; }
-  .tool-cut-bar > div:first-child { grid-column: 1 / -1; }
-  .tool-cut-bar > button { min-width: 96px; }
   .project-file-actions { grid-template-columns: 1fr; }
   .exports .dxf { min-width: 0; flex-wrap: wrap; }
   .action-note { width: 100%; margin-left: 24px; }

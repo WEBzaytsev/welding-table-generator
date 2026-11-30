@@ -117,7 +117,7 @@ function Preferences({ dark, onTheme, units, onUnits }: PreferencesProps) {
 
 type ShellProps = PreferencesProps & {
   workspace: 'table' | 'tools'; onWorkspace: (workspace: 'table' | 'tools') => void
-  settings: ReactNode; production: ReactNode; actions: (onClose: () => void) => ReactNode; visualization: ReactNode
+  settings: ReactNode; settingsFooter?: ReactNode; production: ReactNode; actions: (onClose: () => void) => ReactNode; visualization: ReactNode
   view: ViewMode; onView: (view: ViewMode) => void
   children: ReactNode; notice: string; onDismissNotice: () => void; seo?: ReactNode
 }
@@ -133,7 +133,7 @@ export function useWideWorkspace() {
   return wide
 }
 
-export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, onUnits, settings, production, actions, visualization, view, onView, children, notice, onDismissNotice, seo }: ShellProps) {
+export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, onUnits, settings, settingsFooter, production, actions, visualization, view, onView, children, notice, onDismissNotice, seo }: ShellProps) {
   const wide = useWideWorkspace()
   const [parametersVisible, setParametersVisible] = useState(true)
   const [parametersDialog, setParametersDialog] = useState(false)
@@ -159,9 +159,9 @@ export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, o
     </header>
     {docked ? <aside id="settings-panel" className="settings" data-open={parametersVisible} aria-hidden={!parametersVisible} aria-labelledby="settings-heading">
       <header className="panel-heading"><h2 id="settings-heading">Параметры</h2><button className="icon" aria-label="Закрыть параметры" onClick={() => setParametersVisible(false)}><Icon name="close" /></button></header>
-      {parameters}
+      {parameters}{settingsFooter && <footer className="settings-footer">{settingsFooter}</footer>}
     </aside> : <WorkspaceDialog id="parameters-dialog" title="Параметры" className="settings-drawer" open={parametersDialog} onClose={() => setParametersDialog(false)}>
-      <div className="mobile-preferences"><span>Отображение</span><Preferences {...preferences} /></div>{parameters}
+      <div className="mobile-preferences"><span>Отображение</span><Preferences {...preferences} /></div>{parameters}{settingsFooter && <footer className="settings-footer">{settingsFooter}</footer>}
     </WorkspaceDialog>}
     <section className="work-area" data-view={view} id="workspace-view" tabIndex={-1}>
       {view === '3d' && <details className="display-options"><summary title="Параметры отображения 3D"><Icon name="eye" /><span>Отображение</span></summary><div>{visualization}</div></details>}
