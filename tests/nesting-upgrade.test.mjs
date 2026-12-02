@@ -79,6 +79,20 @@ test('progress is deterministic, monotonically improving and resumable at a pass
   assert.deepEqual(previous,nesting.nestParts(parts,{...options,attempts:30}))
 })
 
+test('elite mutations can compact the occupied sheet bounds instead of only lowering the next part', () => {
+  const parts=[rect('a',43,38,4),rect('b',53,42,4),rect('c',83,20)]
+  const rotations=Array.from({length:24},(_,i)=>i*15)
+  const settings={sheet:{width:180,height:140},edgeClearance:3,partClearance:2,maxSheets:4,rotations}
+  const seeded=nesting.nestParts(parts,{...settings,attempts:24})
+  const compacted=nesting.nestParts(parts,{...settings,attempts:48})
+  assert.equal(seeded.sheets.length,1)
+  assert.equal(compacted.sheets.length,1)
+  assert.equal(compacted.validation.valid,true)
+  assert.ok(seeded.metrics.remnantArea<1_300)
+  assert.ok(compacted.metrics.remnantArea>2_000)
+  assert.ok(nesting.compareNesting(compacted,seeded)<0)
+})
+
 test('automatic rotations and batch count share export validation and preserve presentation-only changes', async () => {
   const c={...defaults,length:800,width:500,height:100,tabWidth:30,ribs:false,dogBones:false,nestingCopies:2}
   const parts=settings.nestingParts(c)

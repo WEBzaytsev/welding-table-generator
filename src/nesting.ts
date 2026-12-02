@@ -331,6 +331,8 @@ function* searchNestingCore(parts: readonly Part[], options: NestingOptions): Ge
     const polygons = new Map<NestingPlacement, Polygon>()
     const prepared = new Map<NestingPlacement, PreparedShape>()
     const contourSearch = attempt >= 12
+    const compactGlobally = attempt >= 24
+    const preferLeft = seedOrder % 8 >= 4
     const gap = options.partClearance ?? defaultPartClearance, edge = options.edgeClearance ?? defaultEdgeClearance
     for (const record of ordered) {
       const preferredRotation = preferred.get(recordKey(record))
@@ -347,14 +349,20 @@ function* searchNestingCore(parts: readonly Part[], options: NestingOptions): Ge
       const occupied = result.placements.reduce((max, p) => Math.max(max, p.sheet + 1), 0)
       for (let sheet = 0; sheet < Math.min(options.maxSheets ?? 1, occupied + 1) && !selected; sheet++) {
         const placed = result.placements.filter(p => p.sheet === sheet)
+        // Preserve the cheap seed/contact lanes, then let elite mutations compact the whole occupied extent.
+        const occupiedBounds = compactGlobally ? placed.reduce((used, placement) => {
+          const polygon = polygons.get(placement)!
+          return { maxX: Math.max(used.maxX, polygon.box.maxX), maxY: Math.max(used.maxY, polygon.box.maxY) }
+        }, { maxX: edge, maxY: edge }) : undefined
         for (const shape of variants) {
           const box = shape.polygon.box, error = shape.polygon.error
           const region = { minX: edge + error - box.minX, minY: edge + error - box.minY, maxX: options.sheet.width - edge - error - box.maxX, maxY: options.sheet.height - edge - error - box.maxY }
           if (region.minX > region.maxX || region.minY > region.maxY) continue
-          const preferLeft = seedOrder % 8 >= 4
-          const score = (translation: Point): number[] => preferLeft
-            ? [box.maxX + translation.x, box.maxY + translation.y]
-            : [box.maxY + translation.y, box.maxX + translation.x]
+          const score = (translation: Point): number[] => {
+            const maxX = occupiedBounds ? Math.max(occupiedBounds.maxX, box.maxX + translation.x) : box.maxX + translation.x
+            const maxY = occupiedBounds ? Math.max(occupiedBounds.maxY, box.maxY + translation.y) : box.maxY + translation.y
+            return preferLeft ? [maxX, maxY] : [maxY, maxX]
+          }
           const lowerBound = score({ x: region.minX, y: region.minY })
           if (lowerBound[0] > selectedScore[0] + epsilon || Math.abs(lowerBound[0] - selectedScore[0]) <= epsilon && lowerBound[1] >= selectedScore[1] - epsilon) continue
           const candidates = candidateTranslations(shape, placed, sheet, options, polygons)

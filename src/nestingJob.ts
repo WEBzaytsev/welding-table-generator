@@ -9,7 +9,7 @@ export type NestingStock = { kind: 'new-sheets' }
 export type NestingRun = { phase: 'nesting'; result: NestingResult; stock: NestingStock }
 export type NestingFinishReason = 'converged' | 'time-limit' | 'exhausted'
 const stablePasses = 8
-const minimumPasses = 12
+const minimumPasses = 13
 const maximumComputeMs = 60_000
 
 export const automaticNestingFinish = (run: NestingRun, unchangedPasses: number, phaseElapsedMs: number): NestingFinishReason | undefined => {

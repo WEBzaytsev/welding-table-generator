@@ -239,7 +239,8 @@ test('automatic nesting completion requires a stable complete lower-bound result
   }
   const run = { phase: 'nesting', result, stock: { kind: 'new-sheets' } }
   assert.equal(jobs.automaticNestingFinish(run, 7, 59_999), undefined)
-  assert.equal(jobs.automaticNestingFinish(run, 8, 59_999), 'converged')
+  assert.equal(jobs.automaticNestingFinish(run, 8, 59_999), undefined, 'the first contour pass must run before convergence')
+  assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, stats: { ...result.stats, attempts: 13 } } }, 8, 59_999), 'converged')
   assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, unplaced: [{}] } }, 8, 60_000), 'time-limit')
 })
 
