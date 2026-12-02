@@ -22,7 +22,7 @@
 
 - [x] 4.1 Run `openspec validate improve-nesting-phases-remove-client-fallbacks --strict`, the focused test files, `npm test`, `npm run build` and `git diff --check`; all must pass.
 - [x] 4.2 Benchmark representative current-schema jobs against the pre-change engine and verify complete valid layouts, no sheet-count regression and recorded objective/runtime deltas.
-- [ ] 4.3 Review the exact staged diff, commit and push to `main`, then verify the remote SHA, CI/deployment result, production revision, health endpoint and missing-static-path 404.
+- [x] 4.3 Review the exact staged diff, commit and push to `main`, then verify the remote SHA, CI/deployment result, production revision, health endpoint and missing-static-path 404.
 
 ## Workflow follow-up
 
