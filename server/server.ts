@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 import { createNestingJob, deleteNestingJob, exportAllNestingSheets, exportNestingSheet, getNestingJob, pauseNestingJob, resumeNestingJob } from './jobs'
 import { errorDto, tableDxf, tablePartsZip, tablePreview, toolDxf, toolPartsZip, toolPreview } from './services'
 
-const port = Number(process.env.PORT ?? 80)
 const publicRoot = fileURLToPath(new URL('../dist/', import.meta.url))
 const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',
@@ -82,29 +81,33 @@ const api = async (request: IncomingMessage, response: ServerResponse, pathname:
   return json(response, 404, { error: { code: 'not-found', message: 'API-метод не найден.' } })
 }
 
-const staticFile = async (request: IncomingMessage, response: ServerResponse, pathname: string) => {
+const staticFile = async (request: IncomingMessage, response: ServerResponse, pathname: string, root: string) => {
   const requestPath = pathname === '/' ? '/index.html' : pathname
   const safe = normalize(requestPath).replace(/^(\.\.(\/|\\|$))+/, '').replace(/^[/\\]+/, '')
-  let path = join(publicRoot, safe)
+  const path = join(root, safe)
   try {
     const info = await stat(path)
     if (!info.isFile()) throw new Error('not-file')
-  } catch { path = join(publicRoot, 'index.html') }
+  } catch { return send(response, 404, 'Not found\n', { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }) }
   const bytes = await readFile(path)
   const immutable = path.includes('/assets/')
   send(response, 200, request.method === 'HEAD' ? '' : bytes, { 'Content-Type': mime[extname(path)] ?? 'application/octet-stream', 'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache' })
 }
 
-const server = createServer(async (request, response) => {
+export const createApplicationServer = (root = publicRoot) => createServer(async (request, response) => {
   try {
     const url = new URL(request.url ?? '/', 'http://localhost')
     if (url.pathname === '/healthz') return send(response, 200, 'ok\n', { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
     if (url.pathname.startsWith('/api/')) return await api(request, response, url.pathname)
     if (request.method !== 'GET' && request.method !== 'HEAD') return json(response, 405, { error: { code: 'method-not-allowed', message: 'Метод не поддерживается.' } })
-    await staticFile(request, response, decodeURIComponent(url.pathname))
+    await staticFile(request, response, decodeURIComponent(url.pathname), root)
   } catch (error) {
     const status = error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : 400
     json(response, status, { error: errorDto(error) })
   }
 })
-server.listen(port, '0.0.0.0', () => console.log(`Welding Table Generator listening on ${port}`))
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const port = Number(process.env.PORT ?? 80)
+  createApplicationServer().listen(port, '0.0.0.0', () => console.log(`Welding Table Generator listening on ${port}`))
+}

@@ -16,19 +16,25 @@ try {
   const cases = reference.cases.filter(c => !selected || c.name === selected)
   assert.ok(cases.length, 'unknown benchmark case')
   for (const fixture of cases) {
-    // Historical parameters are explicitly reapplied to the corrected grid, preserving their saved origin.
     const { config } = parseTableProject(JSON.stringify(fixture.config))
     const parts = nestingParts(config)
     const started = performance.now()
     const result = nestParts(parts, { ...nestingOptions(config), attempts })
     const report = {
-      case: fixture.name, inventory: 'current-datum-grid', comparison: 'historical geometry differs; sheet counts are informational', baselineCommit: reference.sourceCommit, baselineSheets: fixture.baselineSheets,
+      case: fixture.name, comparison: 'exact current-schema project', baselineCommit: reference.sourceCommit,
+      baselineAttempts: reference.baselineAttempts, baselineSheets: fixture.baselineSheets,
       sheets: result.sheets.length, parts: result.placements.length, unplaced: result.unplaced.length,
       valid: result.validation.valid, milliseconds: Math.round(performance.now() - started), attempts,
       outlineArea: result.outlineArea, metrics: result.metrics, search: result.stats,
+      delta: {
+        sheets: result.sheets.length - fixture.baselineSheets,
+        remnantArea: result.metrics.remnantArea - fixture.baselineRemnantArea,
+        footprintArea: result.metrics.footprintArea - fixture.baselineFootprintArea,
+      },
     }
     console.log(JSON.stringify(report))
     assert.equal(result.unplaced.length, 0, fixture.name)
     assert.equal(result.validation.valid, true, fixture.name)
+    if (attempts >= reference.baselineAttempts) assert.ok(result.sheets.length <= fixture.baselineSheets, `${fixture.name}: sheet-count regression`)
   }
 } finally { await server.close() }

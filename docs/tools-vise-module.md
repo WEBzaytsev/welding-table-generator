@@ -43,7 +43,7 @@ These are locating joints for a welded assembly, not a locking fastening system 
 
 ## Shared outputs and checks
 
-Four canonical part definitions expand to five physical instances. They drive the existing 2D layout, assembled/exploded Three.js view, estimates, shared nesting worker, native DXF and ZIP. Rounded slot ends and curved side profiles remain DXF arcs rather than polylines. The version-2 `viseModule` project preserves settings in JSON, browser storage and share links. Version-1 equal-length projects require explicit geometry review before use: the obsolete `slotLength` field is removed only from the reviewed candidate, while the original JSON remains available. This also applies to modules saved inside table cut jobs; dimensions, selected IDs, quantities and other tools are retained. Autosave and fabrication export stay blocked until acceptance. The equal-length generator is not retained. Other tool schemas are unchanged.
+Four canonical part definitions expand to five physical instances. They drive the existing 2D layout, assembled/exploded Three.js view, estimates, shared nesting worker, native DXF and ZIP. Rounded slot ends and curved side profiles remain DXF arcs rather than polylines. The current `version: 3, tool: "viseModule"` project preserves settings in JSON, browser storage and share links; every other version is rejected without migration.
 
 **Add to table cut job** retains dimensions and job quantity while stock and mounting-grid settings continue to follow the table. The entire kit must fit the same verified table-only sheet-count ceiling through the existing engine. Save/share/import, layout invalidation and assembly/layout manifests use the resolved dimensions. Incomplete, stale or invalid layouts cannot export.
 

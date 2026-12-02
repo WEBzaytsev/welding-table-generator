@@ -66,14 +66,15 @@ test('four plain leg mounting plates match the corner plates and retain native f
   }
 })
 
-test('mounting plates remain absent in legacy and disabled mount modes', () => {
+test('mounting plates remain absent when mounts are disabled or use bolt patterns', () => {
   for (const values of [{ legMounts: false }, { legMountStyle: 'boltPattern' }]) {
     const c = config(values)
     assert.equal(geometry.legCornerPlateSpec(c), undefined)
     assert.ok(geometry.makeParts(c).every(p => !p.name.startsWith('leg')))
     assert.ok(geometry.layoutParts(c).instances.every(p => !p.part.name.startsWith('leg')))
   }
-  assert.equal(model.readPart('leg_mount_plate'), 'legMountPlate')
+  assert.equal(model.readPart('leg_mount_plate'), undefined)
+  assert.equal(model.readProjectPart('leg_mount_plate'), 'legMountPlate')
   const c = config({ customHoles: [{ id: 'probe', part: 'legMountPlate', x: 0, y: 0, d: 12 }] })
   assert.equal(model.projectConfig(c).customHoles[0].part, 'leg_mount_plate')
 })

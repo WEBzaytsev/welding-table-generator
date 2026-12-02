@@ -84,12 +84,14 @@ test('elite mutations can compact the occupied sheet bounds instead of only lowe
   const rotations=Array.from({length:24},(_,i)=>i*15)
   const settings={sheet:{width:180,height:140},edgeClearance:3,partClearance:2,maxSheets:4,rotations}
   const seeded=nesting.nestParts(parts,{...settings,attempts:24})
-  const compacted=nesting.nestParts(parts,{...settings,attempts:48})
+  const compacted=nesting.nestParts(parts,{...settings,attempts:40})
   assert.equal(seeded.sheets.length,1)
   assert.equal(compacted.sheets.length,1)
   assert.equal(compacted.validation.valid,true)
   assert.ok(seeded.metrics.remnantArea<1_300)
   assert.ok(compacted.metrics.remnantArea>2_000)
+  assert.equal(seeded.stats.phases.elite.completed,0)
+  assert.ok(compacted.stats.phases.elite.completed>=compacted.stats.phases.elite.required)
   assert.ok(nesting.compareNesting(compacted,seeded)<0)
 })
 
@@ -124,14 +126,28 @@ test('automatic sheet layout tries diagonal angles without a user rotation setti
   assert.ok(result.placements[0].rotation%90!==0)
 })
 
-test('automatic refinement preserves the better quarter-turn baseline', () => {
+test('phase schedule evaluates seeds, fine-angle contacts and elite compaction before convergence', () => {
   const config={...defaults,sheetLength:220,sheetWidth:120,sheetEdgeGap:1,sheetPartGap:2}
-  const options={...settings.nestingOptions(config),attempts:49,maxSheets:2}
+  const options={...settings.nestingOptions(config),attempts:32,maxSheets:2}
   const snapshots=[...nesting.searchNesting([rect('a',120,40),rect('b',70,30)],options)]
-  assert.equal(snapshots.length,49)
-  assert.equal(snapshots[48].stats.attempts,49)
-  assert.ok(nesting.compareNesting(snapshots[48],snapshots[47])<=0)
-  assert.equal(snapshots[48].validation.valid,true)
+  assert.equal(snapshots.length,32)
+  assert.deepEqual(snapshots[11].stats.phases, {
+    seed:{completed:12,required:12},contour:{completed:0,required:8},fineAngle:{completed:0,required:8},elite:{completed:0,required:8},
+  })
+  assert.equal(snapshots[19].stats.phases.contour.completed,8)
+  assert.equal(snapshots[19].stats.phases.fineAngle.completed,8)
+  assert.equal(snapshots[19].stats.phases.elite.completed,0)
+  assert.equal(snapshots[23].stats.phases.elite.completed,0)
+  assert.equal(snapshots[31].stats.phases.elite.completed,8)
+  assert.ok(snapshots.slice(0,12).every(result=>result.placements.every(placement=>placement.rotation%90===0)))
+  for(let i=1;i<snapshots.length;i++) assert.ok(nesting.compareNesting(snapshots[i],snapshots[i-1])<=0)
+  assert.equal(snapshots[31].validation.valid,true)
+})
+
+test('quarter-turn-only search has no fine-angle convergence target', () => {
+  const result=nesting.nestParts([rect('a',80,40)],{...options,rotations:[0,90,180,270],attempts:32})
+  assert.deepEqual(result.stats.phases.fineAngle,{completed:0,required:0})
+  assert.equal(result.stats.phases.elite.completed,8)
 })
 
 test('invalid geometry, sheet settings and work limits fail closed', () => {

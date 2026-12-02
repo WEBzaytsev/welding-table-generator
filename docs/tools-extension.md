@@ -37,9 +37,7 @@ For assembly, locate both sides around the high and low ends and the two ties, s
 
 The Tools selector contains the extension and a [flat welding square](tools-square.md). Their geometry and saved projects remain separate from the table, while the sidebar, fields, units/theme, estimates, project/export controls, interactive 2D, Three.js viewer and sheet-nesting workspace are the same components the table generator uses. Sheet layout uses one shared worker with progressive results, pause/resume and the application's contour-aware automatic orientation search. It produces a validated result under a search budget, not a proven global optimum. Stale, incomplete or invalid layouts cannot be exported.
 
-Extension JSON uses `version: 3, tool: "extension"`; square and corner-bracket projects retain version 2. A version-2 extension requires explicit grid review before changing its dimensions into a version-3 cutting plan; dimensions, sheet settings and quantity are retained. The original JSON is downloadable and backed up before replacement. An old T10 extension is rejected because its stock cannot satisfy the fixed 25 mm datum and existing web requirement. Version 1 remains the retired box and is not converted. Editing/export stay blocked during saved/shared-project recovery; an incompatible import leaves the current valid project unchanged.
-
-Share links use the `toolProject` query parameter. The ZIP contains:
+Extension JSON uses the current `version: 5, tool: "extension"` contract. The strict parser rejects every other version and unknown field; there is no geometry review, migration or backup path for retired projects. Share links use the `toolProject` query parameter.
 
 - One native DXF per unique blank, with quantity in its filename.
 - One native DXF per nested sheet.

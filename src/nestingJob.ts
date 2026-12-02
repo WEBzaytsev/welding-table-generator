@@ -9,14 +9,14 @@ export type NestingStock = { kind: 'new-sheets' }
 export type NestingRun = { phase: 'nesting'; result: NestingResult; stock: NestingStock }
 export type NestingFinishReason = 'converged' | 'time-limit' | 'exhausted'
 const stablePasses = 8
-const minimumPasses = 13
 const maximumComputeMs = 60_000
 
 export const automaticNestingFinish = (run: NestingRun, unchangedPasses: number, phaseElapsedMs: number): NestingFinishReason | undefined => {
-  const { result } = run
-  if (result.validation.valid && result.placements.length > 0 && result.unplaced.length === 0
-    && result.sheets.length === result.metrics.sheetLowerBound && result.stats.attempts >= minimumPasses && unchangedPasses >= stablePasses) return 'converged'
   if (phaseElapsedMs >= maximumComputeMs) return 'time-limit'
+  const { result } = run
+  const phasesComplete = Object.values(result.stats.phases).every(phase => phase.completed >= phase.required)
+  if (result.validation.valid && result.placements.length > 0 && result.unplaced.length === 0
+    && result.sheets.length === result.metrics.sheetLowerBound && phasesComplete && unchangedPasses >= stablePasses) return 'converged'
 }
 
 /** Inventory, native geometry, instance identity and both representations of the sheet plan must agree. */

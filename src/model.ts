@@ -146,7 +146,9 @@ export const projectParts: Record<PartName, string> = {
   legCornerPlate: 'leg_corner_plate', legJumper: 'leg_jumper', legMountPlate: 'leg_mount_plate',
 }
 export const readPart = (value: unknown): PartName | undefined =>
-  (Object.keys(projectParts) as PartName[]).find(part => part === value || projectParts[part] === value)
+  (Object.keys(projectParts) as PartName[]).find(part => part === value)
+export const readProjectPart = (value: unknown): PartName | undefined =>
+  (Object.keys(projectParts) as PartName[]).find(part => projectParts[part] === value)
 
 export const tableProjectVersion = 3
 

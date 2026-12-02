@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { GeneratorShell, NumberField, ParameterGroup, VisualizationSettings, type ViewMode, type VisualSettings } from '../GeneratorWorkspace'
 import { PartsLayout } from '../PartsLayout'
 import { display, mmPerInch, projectConfig, readDisplay, type Config } from '../model'
@@ -10,7 +10,7 @@ import { squareLimits, type SquareConfig } from './square'
 import { compactExtensionLimits, type CompactExtensionConfig } from './compactExtension'
 import { viseModuleLimits, type ViseModuleConfig } from './viseModule'
 import { cornerBracketLimits, type CornerBracketConfig } from './cornerBracket'
-import { defaultToolProject, toolDefaults, toolIds, isToolId, projectJson, projectKey, projectAtTable, resetToolProject, toolLabels, type ToolId, type ToolProject } from './project'
+import { defaultToolProject, toolDefaults, toolIds, isToolId, parseToolProject, projectJson, projectKey, projectAtTable, resetToolProject, toolLabels, type ToolId, type ToolProject } from './project'
 import { previewTool } from '../serverApi'
 import type { ToolPreviewDto } from '../apiContracts'
 
@@ -37,21 +37,40 @@ const sizeLabels: Record<ToolDimension, string> = {
 }
 
 const sizeLimits = { extension: extensionLimits, compactExtension: compactExtensionLimits, square: squareLimits, cornerBracket: cornerBracketLimits, viseModule: viseModuleLimits }
+export const replaceStoredToolProject = (storage: Pick<Storage, 'setItem'>, key: string, project: ToolProject) => storage.setItem(key, projectJson(project))
+export const releaseToolStorageBlock = (blockedKey: string | null, rootKey: string) => blockedKey === rootKey ? rootKey : null
+export const toolAutosaveKeys = (rootKey: string, tool: ToolId, suppressedKey: string | null) => {
+  const toolKey = `${rootKey}.${tool}`
+  return toolKey === suppressedKey ? [rootKey] : [rootKey, toolKey]
+}
+export const loadToolWorkspaceProject = (shared: string | null, saved: string | null, tableConfig: Config) => {
+  const text = shared ?? saved
+  if (!text) return { project: projectAtTable(defaultToolProject, tableConfig), notice: '', rejectedStorage: false, rejectedTool: undefined as ToolId | undefined }
+  try {
+    return { project: projectAtTable(parseToolProject(text), tableConfig), notice: '', rejectedStorage: false, rejectedTool: undefined as ToolId | undefined }
+  } catch {
+    let rejectedTool: ToolId | undefined
+    try { const raw: unknown = JSON.parse(text); if (raw && typeof raw === 'object' && 'tool' in raw && isToolId(raw.tool)) rejectedTool = raw.tool }
+    catch { /* The strict parser supplies the user-facing failure. */ }
+    return {
+      project: projectAtTable(defaultToolProject, tableConfig),
+      notice: shared === null ? 'Сохранённый проект инструмента недействителен и не был перезаписан.' : 'Параметры инструмента в ссылке недействительны.',
+      rejectedStorage: shared === null,
+      rejectedTool,
+    }
+  }
+}
 export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, onDismissNotice, units, onUnits, visual, onVisual, tableConfig, onAddToTable }: ToolsWorkspaceProps) {
   const [initial] = useState(() => {
-    let saved: string | null = null
-    try {
-      saved = new URLSearchParams(location.search).get('toolProject') ?? localStorage.getItem(storageKey)
-      const raw = saved ? JSON.parse(saved) as ToolProject : defaultToolProject
-      if (!isToolId(raw.tool) || !raw.size || !raw.sheet) throw new Error()
-      return { project: projectAtTable(raw, tableConfig), notice: '' }
-    } catch {
-      return { project: projectAtTable(defaultToolProject, tableConfig), notice: 'Не удалось восстановить параметры инструмента. Используются начальные значения.' }
-    }
+    const shared = new URLSearchParams(location.search).get('toolProject')
+    return loadToolWorkspaceProject(shared, shared === null ? localStorage.getItem(storageKey) : null, tableConfig)
   })
   const [storedProject, setProject] = useState<ToolProject>(initial.project)
   const project = useMemo(() => projectAtTable(storedProject, tableConfig), [storedProject, tableConfig.thickness, tableConfig.holeDiameter, tableConfig.pitch, tableConfig.margin, tableConfig.grid])
   const [message, setMessage] = useState(initial.notice)
+  const [blockedStorageKey, setBlockedStorageKey] = useState<string | null>(initial.rejectedStorage ? storageKey : null)
+  const [rejectedTool, setRejectedTool] = useState<ToolId | undefined>(initial.rejectedTool)
+  const suppressedAutosaveKey = useRef<string | null>(null)
   const [reset, setReset] = useState(0)
   const key = projectKey(project, tableConfig)
   const [previewState, setPreviewState] = useState<{ key: string; value: ToolPreviewDto } | null>(null)
@@ -68,10 +87,14 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
     return () => { clearTimeout(timer); controller.abort() }
   }, [key, tableConfig.thickness, tableConfig.holeDiameter, tableConfig.pitch, tableConfig.margin, tableConfig.grid])
   useEffect(() => {
-    if (previewError) return
-    try { localStorage.setItem(storageKey, projectJson(project)); localStorage.setItem(`${storageKey}.${project.tool}`, projectJson(project)) }
+    if (previewError || blockedStorageKey) return
+    try {
+      const value = projectJson(project)
+      for (const storage of toolAutosaveKeys(storageKey, project.tool, suppressedAutosaveKey.current)) localStorage.setItem(storage, value)
+      suppressedAutosaveKey.current = null
+    }
     catch { setMessage('Автосохранение в браузере недоступно.') }
-  }, [key, previewError])
+  }, [blockedStorageKey, key, previewError])
   const layout = preview?.layout
   const admissionError = Boolean(previewError || preview?.admissionError)
   const factor = units === 'mm' ? 1 : mmPerInch, unitLabel = units === 'mm' ? 'мм' : 'дюйм'
@@ -86,13 +109,24 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
   }
   const selectTool = (id: ToolId) => {
     if (id === project.tool) return
+    const savedKey = `${storageKey}.${id}`
+    const saved = localStorage.getItem(savedKey)
+    if (!saved) {
+      if (apply({ ...toolDefaults[id], sheet: { ...project.sheet } } as ToolProject)) setReset(value => value + 1)
+      return
+    }
     try {
-      const saved = localStorage.getItem(`${storageKey}.${id}`)
-      const raw = saved ? JSON.parse(saved) as ToolProject : { ...toolDefaults[id], sheet: { ...project.sheet } }
-      const next = projectAtTable(raw, tableConfig)
+      const next = projectAtTable(parseToolProject(saved), tableConfig)
       if (next.tool !== id) throw new Error('Тип сохранённой оснастки не совпадает с выбранным изделием')
+      const retainedBlock = releaseToolStorageBlock(blockedStorageKey, storageKey)
+      setBlockedStorageKey(retainedBlock)
+      if (!retainedBlock) setRejectedTool(undefined)
       if (apply(next)) setReset(value => value + 1)
-    } catch { setMessage('Не удалось восстановить параметры этого инструмента. Используются начальные значения.') }
+    } catch {
+      setBlockedStorageKey(savedKey)
+      setRejectedTool(id)
+      setMessage(`Сохранённый проект «${toolLabels[id]}» недействителен и не был перезаписан.`)
+    }
   }
   const applySize = (name: ToolDimension, value: number) => {
     const next = readDisplay(value, units)
@@ -103,6 +137,19 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
       case 'square': return apply({ ...project, size: { ...project.size, [name]: next } })
       case 'cornerBracket': return apply({ ...project, size: { ...project.size, [name]: next } })
     }
+  }
+  const resetRejectedTool = () => {
+    if (!blockedStorageKey) return
+    const id = rejectedTool ?? project.tool
+    const next = projectAtTable({ ...toolDefaults[id], sheet: { ...project.sheet } } as ToolProject, tableConfig)
+    try { replaceStoredToolProject(localStorage, blockedStorageKey, next) }
+    catch { setMessage('Не удалось заменить сохранённый проект инструмента.'); return }
+    if (blockedStorageKey === storageKey) suppressedAutosaveKey.current = `${storageKey}.${next.tool}`
+    setBlockedStorageKey(null)
+    setRejectedTool(undefined)
+    apply(next)
+    setReset(value => value + 1)
+    setMessage(`Сохранённый проект «${toolLabels[id]}» заменён начальными параметрами.`)
   }
   const resetCurrentTool = () => {
     const next = resetToolProject(project, tableConfig)
@@ -126,6 +173,7 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
   return <GeneratorShell workspace="tools" onWorkspace={value => { if (value === 'table') onBack() }} dark={dark} onTheme={onTheme} units={units} onUnits={onUnits} view={view}
     onView={onView} notice={message || notice} onDismissNotice={() => { setMessage(''); onDismissNotice() }}
     settings={<>
+      {blockedStorageKey && <div className="tool-recovery socket-error" role="alert"><p>Сохранённый проект инструмента недействителен. Исходная запись не изменена.</p><button className="secondary" onClick={resetRejectedTool}>Сбросить сохранённый проект</button></div>}
       <>
         <section className="fixture-card"><h3>Инструмент</h3><label className="field"><span>Выберите изделие</span><select aria-label="Выбрать изделие" value={project.tool} onChange={event => { const value = event.target.value; if (isToolId(value)) selectTool(value) }}>{toolIds.map(id => <option key={id} value={id}>{toolLabels[id]}</option>)}</select></label></section>
         <ParameterGroup title={<>Размеры ({unitLabel})</>} defaultOpen><div className="fields">{sizeField('length')}{sizeField('width')}{project.tool === 'square' ? sizeField('armWidth') : sizeField('height')}</div></ParameterGroup>

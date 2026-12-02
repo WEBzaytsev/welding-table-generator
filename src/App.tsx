@@ -48,24 +48,33 @@ const readStorage = (key: string): Record<string, unknown> => {
 }
 
 const preserveView = (next: Config, current: Config): Config => ({ ...next, units: current.units, exploded: current.exploded, showDimensions: current.showDimensions, renderHoles: current.renderHoles, highlighting: current.highlighting })
-const loadedTable = (): { config: Config; error: string } => {
+export const replaceStoredTableProject = (storage: Pick<Storage, 'setItem'>, config: Config) => storage.setItem('tableGenParams', JSON.stringify(projectConfig(config)))
+export const loadedTable = (): { config: Config; error: string; rejectedStorage: boolean; autosaveBlocked: boolean } => {
   const ui = readStorage('tableGenUI')
   const config: Config = {
-    ...defaults, units: ui.units === 'in' || ui.units === 'inch' ? 'inch' : 'mm',
+    ...defaults, units: ui.units === 'in' ? 'inch' : 'mm',
     exploded: typeof ui.explodeFactor === 'number' && Number.isFinite(ui.explodeFactor) ? clampNumeric('exploded', ui.explodeFactor) : defaults.exploded,
     showDimensions: typeof ui.showDims === 'boolean' ? ui.showDims : defaults.showDimensions,
     renderHoles: typeof ui.renderHoles3D === 'boolean' ? ui.renderHoles3D : defaults.renderHoles,
     highlighting: typeof ui.enableHoverEffect === 'boolean' ? ui.enableHoverEffect : defaults.highlighting,
   }
-  let original = ''
+  let shared: string | undefined
   try {
-    original = location.href
-    const shared = tableProjectFromQuery(new URLSearchParams(location.search))
-    original = shared ?? localStorage.getItem('tableGenParams') ?? ''
-    if (!original) return { config, error: '' }
-    return { config: preserveView(parseTableProject(original).config, config), error: '' }
+    shared = tableProjectFromQuery(new URLSearchParams(location.search))
   } catch {
-    return { config, error: 'Не удалось восстановить сохранённые параметры. Используются начальные значения.' }
+    return { config, error: 'Параметры проекта в ссылке недействительны.', rejectedStorage: false, autosaveBlocked: true }
+  }
+  if (shared) try {
+    return { config: preserveView(parseTableProject(shared).config, config), error: '', rejectedStorage: false, autosaveBlocked: false }
+  } catch {
+    return { config, error: 'Параметры проекта в ссылке недействительны.', rejectedStorage: false, autosaveBlocked: true }
+  }
+  const saved = localStorage.getItem('tableGenParams')
+  if (!saved) return { config, error: '', rejectedStorage: false, autosaveBlocked: false }
+  try {
+    return { config: preserveView(parseTableProject(saved).config, config), error: '', rejectedStorage: false, autosaveBlocked: false }
+  } catch {
+    return { config, error: 'Сохранённый проект недействителен и не был перезаписан.', rejectedStorage: true, autosaveBlocked: true }
   }
 }
 
@@ -73,6 +82,8 @@ export default function App() {
   const [initial] = useState(loadedTable)
   const [notice, setNotice] = useState(initial.error)
   const [config, setConfig] = useState<Config>(initial.config)
+  const [rejectedTableStorage, setRejectedTableStorage] = useState(initial.rejectedStorage)
+  const [tableAutosaveBlocked, setTableAutosaveBlocked] = useState(initial.autosaveBlocked)
   const navigation = useWorkspaceNavigation()
   const { workspace, view, selectWorkspace, selectView: setView } = navigation
   const [dark, setDark] = useState(() => readStorage('tableGenUI').theme === 'dark')
@@ -107,14 +118,14 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('tableGenParams', JSON.stringify(projectConfig(config)))
+      if (!tableAutosaveBlocked) localStorage.setItem('tableGenParams', JSON.stringify(projectConfig(config)))
       localStorage.setItem('tableGenUI', JSON.stringify({ viewMode: workspace === 'table' ? view : readStorage('tableGenUI').viewMode ?? '2d', renderHoles3D: config.renderHoles, enableHoverEffect: config.highlighting, explodeFactor: config.exploded, showDims: config.showDimensions, units: config.units === 'inch' ? 'in' : 'mm', theme: dark ? 'dark' : 'light' }))
     } catch { setNotice('Автосохранение в браузере недоступно.') }
-  }, [config, dark, view, workspace])
+  }, [config, dark, tableAutosaveBlocked, view, workspace])
 
   useEffect(() => {
     const url = new URL(location.href)
-    if (!['state', 'length', 'schemaVersion'].some(key => url.searchParams.has(key))) return
+    if (!['length', 'schemaVersion'].some(key => url.searchParams.has(key))) return
     const selectedWorkspace = url.searchParams.get('workspace')
     const selectedView = url.searchParams.get('view')
     const originalTool = url.searchParams.get('toolProject')
@@ -128,6 +139,15 @@ export default function App() {
   const applyTableConfig = (next: Config) => {
     setConfig(next)
     return true
+  }
+  const resetRejectedTable = () => {
+    const next = preserveView(defaults, config)
+    try { replaceStoredTableProject(localStorage, next) }
+    catch { setNotice('Не удалось заменить сохранённый проект.'); return }
+    setConfig(next)
+    setRejectedTableStorage(false)
+    setTableAutosaveBlocked(false)
+    setNotice('Сохранённый проект заменён начальными параметрами.')
   }
   const patch = <K extends keyof Config>(key: K, value: Config[K]) => applyTableConfig({ ...config, [key]: value })
   const setPreset = (preset: Config['preset']) => {
@@ -193,6 +213,7 @@ export default function App() {
   if (workspace === 'tools') return <Suspense fallback={<div className="three-loading">Загрузка инструментов…</div>}><ToolsWorkspace view={view} onView={setView} notice={notice} onDismissNotice={() => setNotice('')} tableConfig={config} onAddToTable={project => void addToTable(project)} dark={dark} onTheme={() => setDark(value => !value)} onBack={() => selectWorkspace('table')} units={config.units} onUnits={units => patch('units', units)} visual={config} onVisual={changes => setConfig(current => ({ ...current, ...changes }))} /></Suspense>
   return <GeneratorShell workspace="table" onWorkspace={selectWorkspace} dark={dark} onTheme={() => setDark(value => !value)} units={config.units} onUnits={units => patch('units', units)} view={view} onView={setView} notice={notice} onDismissNotice={() => setNotice('')}
     settings={<>
+          {rejectedTableStorage && <div className="tool-recovery socket-error" role="alert"><p>Сохранённый проект стола недействителен. Исходная запись не изменена.</p><button className="secondary" onClick={resetRejectedTable}>Сбросить сохранённый проект</button></div>}
           <fieldset className="table-settings">
           <ParameterGroup title={<>Размеры ({unitLabel})</>} defaultOpen>
             {slider('length', 'Длина (L)', 500, 5000, 50)}

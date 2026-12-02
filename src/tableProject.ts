@@ -1,4 +1,4 @@
-import { defaults, maxTabWidth, mmPerInch, presetValues, projectConfig, projectFields, readPart, tableProjectVersion, type Config, type CustomHole, type RemovedHole } from './model'
+import { defaults, maxTabWidth, mmPerInch, presetValues, projectConfig, projectFields, readProjectPart, tableProjectVersion, type Config, type CustomHole, type RemovedHole } from './model'
 
 import { readToolSelections, toolSelectionsAtTable } from './tools/project'
 
@@ -43,7 +43,7 @@ const customHoles = (value: unknown): CustomHole[] => {
   return value.map((item, index) => {
     const field = `customHoles[${index}]`
     if (!record(item)) return invalid(field, 'должно быть объектом')
-    const part = readPart(item.part), id = identifier(item.id, `${field}.id`)
+    const part = readProjectPart(item.part), id = identifier(item.id, `${field}.id`)
     if (!part || ids.has(String(id))) return invalid(field, 'требуются известная деталь и уникальный сохраняемый идентификатор')
     ids.add(String(id))
     const d = finite(item.d, `${field}.d`)
@@ -57,7 +57,7 @@ const removedHoles = (value: unknown): Array<RemovedHole | string> => {
     if (typeof item === 'string') return item
     const field = `removedHoles[${index}]`
     if (!record(item)) return invalid(field, 'должно быть идентификатором отверстия или объектом координат')
-    const part = readPart(item.part)
+    const part = readProjectPart(item.part)
     if (!part) return invalid(`${field}.part`, 'неизвестная деталь')
     const r = finite(item.r, `${field}.r`)
     if (r <= 0) return invalid(`${field}.r`, 'должно быть положительным')
@@ -77,7 +77,6 @@ export const parseTableProject = (text: string): TableProjectLoad => {
   for (const field of required) if (!Object.hasOwn(raw, field)) throw new TableProjectError('missing-field', `Отсутствует поле проекта стола: ${field}`, field)
   const value = { ...raw }
   for (const [key, field] of Object.entries(projectFields)) if (Object.hasOwn(raw, field)) {
-    if (Object.hasOwn(raw, key) && raw[key] !== raw[field]) return invalid(field, 'конфликтует с внутренним именем поля')
     value[key] = raw[field]
   }
   const config: Config = { ...defaults, customHoles: [], removedHoles: [], nestingTools: [] }
@@ -130,21 +129,14 @@ export const tableProjectFromQuery = (params: URLSearchParams): string | undefin
   const keys = [...params.keys()]
   const navigationParameters = new Set(['workspace', 'view', 'toolProject'])
   if (new Set(keys).size !== keys.length) return invalid('query', 'параметр URL повторяется')
-  if (params.has('state')) {
-    if (keys.some(key => key !== 'state' && !navigationParameters.has(key))) return invalid('state', 'нельзя сочетать с другими параметрами проекта')
-    return params.get('state') ?? ''
-  }
-  if (params.has('project')) throw new TableProjectError('unsupported-version', 'Снятый с поддержки объединённый каталог оснастки не поддерживается. Исходные данные не заменены.', 'project')
   if (params.has('toolProject') && !params.has('schemaVersion') && !params.has('length')) return undefined
   const fields = [...params.entries()].filter(([key]) => !navigationParameters.has(key))
   if (!fields.length) return undefined
+  const allowed = new Set(Object.keys(projectConfig(defaults)))
+  for (const [key] of fields) if (!allowed.has(key)) return invalid(key, 'неизвестный параметр проекта')
   const value: Record<string, unknown> = {}
-  const numbers = new Set<string>(numericKeys)
-  const booleans = new Set<string>(booleanKeys)
-  for (const [key, field] of Object.entries(projectFields)) {
-    if (numbers.has(key)) numbers.add(field)
-    if (booleans.has(key)) booleans.add(field)
-  }
+  const numbers = new Set<string>(numericKeys.map(key => projectFields[key as keyof typeof projectFields] ?? key))
+  const booleans = new Set<string>(booleanKeys.map(key => projectFields[key as keyof typeof projectFields] ?? key))
   for (const [key, text] of fields) {
     if (numbers.has(key) || key === 'schemaVersion') value[key] = text.trim() === '' ? null : Number(text)
     else if (booleans.has(key)) value[key] = text === 'true' ? true : text === 'false' ? false : text

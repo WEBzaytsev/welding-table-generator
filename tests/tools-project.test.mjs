@@ -28,21 +28,19 @@ test('project codec rejects malformed, unknown, versioned and out-of-range data'
   assert.throws(() => project.parseToolProject(JSON.stringify({ ...project.defaultToolProject, version: 1 })), error => error.code === 'unsupported-version')
 })
 
-test('explicit Tool reset replaces obsolete geometry, preserves sheet and keeps stock out of Tool projects', () => {
+test('explicit Tool reset restores current defaults, preserves sheet and keeps stock out of Tool projects', () => {
   const table = { length: 1450, width: 1150, height: 150, thickness: 8, holeDiameter: 16, pitch: 50, margin: 25, grid: 'square' }
   const sheet = { length: 2875, width: 1444, edgeGap: 11, partGap: 6 }
-  const obsoleteExtension = { ...project.defaultToolProject, version: 3, size: { ...project.defaultToolProject.size, length: 537, thickness: 12 }, sheet, copies: 4 }
-  const resetExtension = project.resetToolProject(obsoleteExtension, table)
+  const customizedExtension = { ...project.defaultToolProject, size: { ...project.defaultToolProject.size, length: 537, height: 190 }, sheet, copies: 4 }
+  const resetExtension = project.resetToolProject(customizedExtension, table)
   assert.deepEqual(resetExtension, project.projectAtTable({ ...project.defaultToolProject, sheet }, table))
-  assert.equal(Object.hasOwn(resetExtension.size, 'thickness'), false)
   assert.equal(resetExtension.copies, 1)
 
-  const obsoleteBracket = { ...project.defaultCornerBracketProject, version: 4, size: { ...project.defaultCornerBracketProject.size, thickness: 8 }, sheet, copies: 3 }
-  const resetBracket = project.resetToolProject(obsoleteBracket, table)
+  const customizedBracket = { ...project.defaultCornerBracketProject, size: { ...project.defaultCornerBracketProject.size, cornerCut: 75, slotLength: 160 }, sheet, copies: 3 }
+  const resetBracket = project.resetToolProject(customizedBracket, table)
   assert.equal(resetBracket.version, 6)
-  assert.equal(Object.hasOwn(resetBracket.size, 'thickness'), false)
-  assert.equal(resetBracket.size.cornerCut, 60)
-  assert.equal(resetBracket.size.slotLength, 140)
+  assert.equal(resetBracket.size.cornerCut, project.defaultCornerBracketProject.size.cornerCut)
+  assert.equal(resetBracket.size.slotLength, project.defaultCornerBracketProject.size.slotLength)
   assert.deepEqual(resetBracket.sheet, sheet)
 })
 

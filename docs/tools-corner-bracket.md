@@ -36,7 +36,7 @@ Tabs and notches are locating geometry for tack welding, not a strength-certifie
 
 `src/tools/cornerBracket.ts` owns canonical parts and assembly placements. The existing `FabricationPart` consumers render 2D, extrude the actual Three.js meshes, estimate material/mass, nest the batch and write native LINE/ARC/CIRCLE DXFs. `fabricationProfiles.ts` shares the edge-joint construction with the extension; no new renderer, CSS, nesting worker or exporter is introduced.
 
-The corrected square through-cut and independent-stock geometry uses `version: 5, tool: "cornerBracket"`. Versions 3 and 4 are rejected rather than silently changing their manufacturing contours or stock. The complete current parameter set is strictly validated on import, save/share recovery and before archive creation. Existing extension and square schemas do not change. Per-tool autosave retains each product's dimensions.
+The corrected square through-cut and stock-free geometry uses `version: 6, tool: "cornerBracket"`. Every other version is rejected rather than changing manufacturing contours or stock. The complete current parameter set is strictly validated on import, save/share recovery and before archive creation. Other Tool schemas do not change. Per-tool autosave retains each product's dimensions.
 
 The parts ZIP contains only the three canonical DXFs. A verified nested ZIP contains only sheet DXFs; all quantities and contours derive from the same current project, and stale/incomplete layouts are refused. Editable project data remains a separate `.wtool` file. The flat strip is explicitly a presentation arrangement, not a nested sheet.
 

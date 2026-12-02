@@ -26,17 +26,13 @@ Custom holes retain their explicit local coordinates. Holes outside the active p
 
 The separate wedge extension reuses the fixed lattice and the active table stock. Its fixed 25 mm first row therefore requires 4–9 mm stock. T10 is rejected; the former thickness-dependent row shift is deleted. See [extension geometry](tools-extension.md).
 
-## Project transition
+## Current project contract
 
-Table fabrication files now contain `schemaVersion: 2`. JSON import, URL parameters and browser storage use one typed decoder; malformed values, conflicting aliases, unknown fields, duplicate URL parameters and future versions are rejected, not coerced or silently clamped.
+Table fabrication files contain `schemaVersion: 3`. JSON import, canonical URL parameters and browser storage use one strict decoder; malformed values, unknown fields, duplicate URL parameters and any other schema version are rejected rather than coerced or migrated.
 
-Unversioned files enter a review state. The old centred/canonical/compact algorithms are gone. The original payload remains downloadable and is backed up as `tableGenParams.previous` before confirmation. Until then editing and fabrication exports are blocked and autosave cannot overwrite it.
+The product has no historical-project transition path. Rejected browser state is kept unchanged until the operator explicitly resets that saved project to current defaults; autosave cannot overwrite it before that action. Current JSON, share links and subsequent field edits retain the same fabrication values. Display units are presentation only: selecting inches does not convert D16/50 into an imperial fixture system.
 
-An old file did not reliably record whether its origin was a deliberate custom value or a preset default. The decoder therefore preserves that value. Review offers an explicit D16/D28 profile-origin conversion where applicable, or keeping the saved origin under the new fixed-datum geometry. Neither choice claims that the old fabrication coordinates were unchanged. Manual coordinates and removed-hole records are preserved; review them against the regenerated part before cutting.
-
-New JSON, share links, subsequent field edits and reloads retain the same fabrication values. Display units are presentation only: selecting inches does not convert D16/50 into an imperial fixture system.
-
-Extension version 2 similarly requires an explicit transition to version 3. Square and corner-bracket projects retain their own version 2 contracts. No old grid implementation remains as an export fallback.
+Tool projects likewise accept only the current version for their product. No retired grid or geometry implementation remains as an export fallback.
 
 ## Actual hardware fit
 

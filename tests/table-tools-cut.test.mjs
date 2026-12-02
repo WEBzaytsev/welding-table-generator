@@ -233,14 +233,20 @@ test('every pass searches the same complete inventory without a table-only phase
 })
 
 test('automatic nesting completion requires a stable complete lower-bound result and retains a hard time limit', () => {
+  const phases = (elite, fineRequired = 8) => ({
+    seed: { completed: 12, required: 12 }, contour: { completed: 8, required: 8 },
+    fineAngle: { completed: fineRequired, required: fineRequired }, elite: { completed: elite, required: 8 },
+  })
   const result = {
     validation: { valid: true, violations: [] }, placements: [{}], unplaced: [], sheets: [{}],
-    metrics: { sheetLowerBound: 1 }, stats: { attempts: 12, improvements: 2 },
+    metrics: { sheetLowerBound: 1 }, stats: { attempts: 31, improvements: 2, phases: phases(7) },
   }
   const run = { phase: 'nesting', result, stock: { kind: 'new-sheets' } }
   assert.equal(jobs.automaticNestingFinish(run, 7, 59_999), undefined)
-  assert.equal(jobs.automaticNestingFinish(run, 8, 59_999), undefined, 'the first contour pass must run before convergence')
-  assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, stats: { ...result.stats, attempts: 13 } } }, 8, 59_999), 'converged')
+  assert.equal(jobs.automaticNestingFinish(run, 8, 59_999), undefined, 'all required elite passes must run before convergence')
+  assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, stats: { ...result.stats, attempts: 32, phases: phases(8) } } }, 8, 59_999), 'converged')
+  assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, stats: { ...result.stats, attempts: 32, phases: phases(8, 0) } } }, 8, 59_999), 'converged')
+  assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, stats: { ...result.stats, attempts: 32, phases: phases(8) } } }, 8, 60_000), 'time-limit')
   assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, unplaced: [{}] } }, 8, 60_000), 'time-limit')
 })
 

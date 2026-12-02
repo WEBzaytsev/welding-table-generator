@@ -10,10 +10,10 @@ The defaults reproduce the labelled envelope, twenty holes in the working top an
 
 - Hole diameter: 16 mm. Proposed pitch and edge origin: 50 and 25 mm.
 - Free-end depth defaults to 50 mm; taper length remains 120 mm. The deeper end accommodates the wider window borders and 3 mm radii at 4–8 mm stock, while retaining the 500 × 100 × 100 mm bounding envelope and locating joints.
-- Window border inset defaults to 16 mm, retaining 32 mm across adjacent diagonal webs; rounded corners remain 3 mm radius. The five cells form an alternating diagonal truss. Exact window proportions are inferred, not factory measurements; these dimensions are not a structural load rating. Saved projects retain their explicit geometry: first set **Free-end depth** to 50 mm, then **Window border inset** to 16 mm to apply this configuration to an existing tool. Replace any older snapshot selected in the table cut job afterward.
+- Window border inset defaults to 16 mm, retaining 32 mm across adjacent diagonal webs; rounded corners remain 3 mm radius. The five cells form an alternating diagonal truss. Exact window proportions are inferred, not factory measurements; these dimensions are not a structural load rating.
 - Proposed locating tabs: 20 mm wide, with 0.2 mm total mating clearance.
 
-All these parameters are editable. Invalid combinations are rejected with structured fabrication errors. The 16/32 mm webs require a deeper end than the former 40 mm default. With the new 50 mm end and R3 windows, the tested 350 mm long × 200 mm high variants still cannot accommodate the fillets. They are rejected, never repaired by shrinking a web, reducing the radius or dropping a window. Existing saved 8 mm and 12 mm inset configurations retain their former dimensions and validation. Likewise, a width or grid placing holes through the central spine is not repaired by silently removing holes or shifting their datum.
+All these parameters are editable. Invalid combinations are rejected with structured fabrication errors. The 16/32 mm webs require the 50 mm deep end. Tested 350 mm long × 200 mm high variants cannot accommodate R3 window fillets and are rejected, never repaired by shrinking a web, reducing the radius or dropping a window. Likewise, a width or grid placing holes through the central spine is not repaired by silently removing holes or shifting their datum.
 
 ## Assembly interfaces
 

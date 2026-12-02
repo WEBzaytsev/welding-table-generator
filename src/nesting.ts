@@ -30,6 +30,13 @@ export type UnplacedPart = { part: Part; instance: number; reason: 'invalid-geom
 export type NestingSheet = { index: number; placements: NestingPlacement[] }
 export type NestingViolation = { sheet: number; message: string }
 export type NestingValidation = { valid: boolean; violations: NestingViolation[] }
+export type NestingPhaseProgress = { completed: number; required: number }
+export type NestingSearchPhases = {
+  seed: NestingPhaseProgress
+  contour: NestingPhaseProgress
+  fineAngle: NestingPhaseProgress
+  elite: NestingPhaseProgress
+}
 export type NestingResult = {
   sheets: NestingSheet[]
   placements: NestingPlacement[]
@@ -38,7 +45,7 @@ export type NestingResult = {
   /** Analytic sum of outside silhouettes, without subtracting internal cuts. */
   outlineArea: number
   metrics: NestingMetrics
-  stats: { attempts: number; improvements: number; contactCacheHits: number; contactCacheMisses: number; coarsenedPairs: number }
+  stats: { attempts: number; improvements: number; contactCacheHits: number; contactCacheMisses: number; coarsenedPairs: number; phases: NestingSearchPhases }
 }
 export type NestingMetrics = {
   sheetLowerBound: number
@@ -56,6 +63,11 @@ const defaultArcTolerance = 0.05
 const defaultEdgeClearance = 10
 const defaultPartClearance = 5
 const rotations: readonly Rotation[] = [0, 90, 180, 270]
+const seedPasses = 12
+const requiredContourPasses = 8
+const requiredFineAnglePasses = 8
+const eliteStart = 24
+const requiredElitePasses = 8
 
 const finite = (value: number) => Number.isFinite(value)
 const subtract = (a: Point, b: Point) => ({ x: a.x - b.x, y: a.y - b.y })
@@ -238,10 +250,24 @@ const candidateTranslations = (shape: Shape, placed: NestingPlacement[], sheet: 
 
 type RecordInstance = { part: Part; instance: number; id: number }
 type PreparedShape = Shape & ContactShape
+const emptyPhases = (): NestingSearchPhases => ({
+  seed: { completed: 0, required: 0 }, contour: { completed: 0, required: 0 },
+  fineAngle: { completed: 0, required: 0 }, elite: { completed: 0, required: 0 },
+})
+const searchPhases = (attempts: number, angles: readonly Rotation[]): NestingSearchPhases => {
+  const refinement = Math.max(0, attempts - seedPasses)
+  const hasFineAngles = angles.some(rotation => rotation % 90 !== 0)
+  return {
+    seed: { completed: Math.min(attempts, seedPasses), required: seedPasses },
+    contour: { completed: refinement, required: requiredContourPasses },
+    fineAngle: { completed: hasFineAngles ? Math.min(refinement, requiredFineAnglePasses) : 0, required: hasFineAngles ? requiredFineAnglePasses : 0 },
+    elite: { completed: Math.max(0, attempts - eliteStart), required: requiredElitePasses },
+  }
+}
 const emptyResult = (): NestingResult => ({
   sheets: [], placements: [], unplaced: [], validation: { valid: true, violations: [] }, outlineArea: 0,
   metrics: { sheetLowerBound: 0, remnantArea: 0, footprintArea: 0, sheets: [] },
-  stats: { attempts: 0, improvements: 0, contactCacheHits: 0, contactCacheMisses: 0, coarsenedPairs: 0 },
+  stats: { attempts: 0, improvements: 0, contactCacheHits: 0, contactCacheMisses: 0, coarsenedPairs: 0, phases: emptyPhases() },
 })
 
 export const compareNesting = (a: NestingResult, b: NestingResult) => Number(b.validation.valid) - Number(a.validation.valid)
@@ -272,8 +298,9 @@ const measureResult = (result: NestingResult, options: NestingOptions, polygons:
 }
 
 /** Deterministic anytime search. Every yielded incumbent has passed the finer, independent clearance check.
- * The first 12 cheap seed orders retain the previous search's solutions; subsequent orders use actual
- * contour contact regions and deterministic elite-order mutations. Holes are intentionally not nestable.
+ * Twelve cheap quarter-turn seed orders are followed by contour/fine-angle refinement and then
+ * deterministic elite-order mutations. Parts that need a fine angle to fit may use it immediately.
+ * Holes are intentionally not nestable.
  * Consumers can stop between passes; the UI can terminate its worker immediately during an expensive pass.
  */
 function* searchNestingCore(parts: readonly Part[], options: NestingOptions): Generator<NestingResult> {
@@ -291,6 +318,9 @@ function* searchNestingCore(parts: readonly Part[], options: NestingOptions): Ge
     return shape ? [{ ...shape, id, points: shape.polygon.points, error: shape.polygon.error }] : []
   })))
   const records = parts.flatMap((part, id) => Array.from({ length: part.count }, (_, instance) => ({ part, id, instance })))
+  const activePartIds = parts.flatMap((part, id) => part.count > 0 ? [id] : [])
+  const optionRotations = [...new Set(options.rotations ?? rotations)]
+  const fineRotations = optionRotations.filter(rotation => rotation % 90 !== 0)
   const totalArea = parts.reduce((sum, part) => sum + (shapes.get(part)?.length ? Math.abs(signedContourArea(part.contours[0])) * part.count : 0), 0)
   const elites: Array<{ result: NestingResult; order: RecordInstance[] }> = []
   let best: NestingResult | undefined
@@ -298,7 +328,7 @@ function* searchNestingCore(parts: readonly Part[], options: NestingOptions): Ge
   let randomState = 0x6d2b79f5
   const random = (max: number) => { randomState ^= randomState << 13; randomState ^= randomState >>> 17; randomState ^= randomState << 5; return (randomState >>> 0) % max }
   for (let attempt = 0; attempt < (options.attempts ?? 32); attempt++) {
-    const seedOrder = attempt < 24 ? attempt % 12 : attempt
+    const seedOrder = attempt < eliteStart ? attempt % seedPasses : attempt
     let ordered = records.slice().sort((a, b) => {
       const score = (record: RecordInstance) => {
         const shape = shapes.get(record.part)?.[0]
@@ -314,7 +344,7 @@ function* searchNestingCore(parts: readonly Part[], options: NestingOptions): Ge
     })
     const preferred = new Map<string, number>()
     const recordKey = (record: Pick<RecordInstance, 'id' | 'instance'>) => `${record.id}:${record.instance}`
-    if (attempt >= 24 && elites.length && attempt % 5 !== 4) {
+    if (attempt >= eliteStart && elites.length && attempt % 5 !== 4) {
       const parent = elites[random(elites.length)]
       ordered = parent.order.slice()
       for (const p of parent.result.placements) preferred.set(`${parts.indexOf(p.part)}:${p.instance}`, p.rotation)
@@ -330,17 +360,24 @@ function* searchNestingCore(parts: readonly Part[], options: NestingOptions): Ge
     const result = emptyResult()
     const polygons = new Map<NestingPlacement, Polygon>()
     const prepared = new Map<NestingPlacement, PreparedShape>()
-    const contourSearch = attempt >= 12
-    const compactGlobally = attempt >= 24
+    const contourSearch = attempt >= seedPasses
+    const fineAngleSearch = contourSearch && attempt < seedPasses + requiredFineAnglePasses
+    const compactGlobally = attempt >= eliteStart
     const preferLeft = seedOrder % 8 >= 4
     const gap = options.partClearance ?? defaultPartClearance, edge = options.edgeClearance ?? defaultEdgeClearance
     for (const record of ordered) {
       const preferredRotation = preferred.get(recordKey(record))
-      // Seed passes try every angle; contact passes test one fine angle for one part family at a time.
-      const refinePart = record.id === attempt % parts.length
-      const variants = shapes.get(record.part)!.filter(shape => !contourSearch || shape.rotation % 90 === 0
-        || refinePart && (shape.rotation === (Math.floor(attempt / parts.length) * 7 % 24) * 15
-          || shape.rotation === preferredRotation))
+      const allVariants = shapes.get(record.part)!
+      const quarterVariants = allVariants.filter(shape => shape.rotation % 90 === 0)
+      const quarterFits = quarterVariants.some(({ polygon }) => polygon.box.maxX - polygon.box.minX + 2 * (edge + polygon.error) <= options.sheet.width
+        && polygon.box.maxY - polygon.box.minY + 2 * (edge + polygon.error) <= options.sheet.height)
+      const refinement = Math.max(0, attempt - seedPasses)
+      const refinePart = activePartIds.length > 0 && record.id === activePartIds[refinement % activePartIds.length]
+      const fineRotation = fineRotations.length > 0 ? fineRotations[(refinement + Math.floor(refinement / Math.max(1, activePartIds.length)) * 7) % fineRotations.length] : undefined
+      // Seed passes stay cheap unless a part needs a fine angle to fit. Refinement adds one
+      // deterministic fine orientation for one part family while retaining quarter-turn candidates.
+      const variants = allVariants.filter(shape => !contourSearch ? !quarterFits || shape.rotation % 90 === 0
+        : shape.rotation % 90 === 0 || shape.rotation === preferredRotation || fineAngleSearch && refinePart && shape.rotation === fineRotation)
         .sort((a, b) => Number(b.rotation === preferredRotation) - Number(a.rotation === preferredRotation))
       if (!variants.length) { result.unplaced.push({ ...record, reason: 'invalid-geometry' }); continue }
       let selected: NestingPlacement | undefined, selectedPolygon: Polygon | undefined, selectedShape: PreparedShape | undefined
@@ -393,55 +430,12 @@ function* searchNestingCore(parts: readonly Part[], options: NestingOptions): Ge
     if (result.validation.valid && elites.length < 6 || result.validation.valid && compareNesting(result, elites[elites.length - 1].result) < 0) {
       elites.push({ result, order: ordered }); elites.sort((a, b) => compareNesting(a.result, b.result)); elites.splice(6)
     }
-    yield { ...best!, stats: { attempts: attempt + 1, improvements, contactCacheHits: contactCache.hits, contactCacheMisses: contactCache.misses, coarsenedPairs: contactCache.coarsened } }
+    yield { ...best!, stats: { attempts: attempt + 1, improvements, contactCacheHits: contactCache.hits, contactCacheMisses: contactCache.misses, coarsenedPairs: contactCache.coarsened, phases: searchPhases(attempt + 1, optionRotations) } }
   }
 }
 
 export function* searchNesting(parts: readonly Part[], options: NestingOptions): Generator<NestingResult> {
-  const angles = options.rotations ?? rotations
-  const passes = options.attempts ?? 32
-  if (!validOptions(options) || parts.some(part => !Number.isInteger(part.count) || part.count < 0)
-    || parts.reduce((count, part) => count + part.count, 0) > 256
-    || angles.length !== 24 || ![0, 90, 180, 270].every(angle => angles.includes(angle)) || passes <= 12) {
-    yield* searchNestingCore(parts, options)
-    return
-  }
-
-  const edge = options.edgeClearance ?? defaultEdgeClearance
-  const quarterFitsEach = parts.every(part => part.count === 0 || [0, 90, 180, 270].some(angle => {
-    const polygon = makeShape(part, angle, options.arcTolerance ?? defaultArcTolerance)?.polygon
-    return polygon && polygon.box.maxX - polygon.box.minX + 2 * (edge + polygon.error) <= options.sheet.width
-      && polygon.box.maxY - polygon.box.minY + 2 * (edge + polygon.error) <= options.sheet.height
-  }))
-  if (!quarterFitsEach) {
-    yield* searchNestingCore(parts, options)
-    return
-  }
-
-  // Keep the proven quarter-turn search intact before refining the incumbent with finer angles.
-  const quarterPasses = Math.min(48, passes)
-  let best: NestingResult | undefined
-  let attempts = 0, improvements = 0, contactCacheHits = 0, contactCacheMisses = 0, coarsenedPairs = 0
-  for (const result of searchNestingCore(parts, { ...options, rotations: [0, 90, 180, 270], attempts: quarterPasses })) {
-    attempts = result.stats.attempts
-    improvements = result.stats.improvements
-    contactCacheHits = result.stats.contactCacheHits
-    contactCacheMisses = result.stats.contactCacheMisses
-    coarsenedPairs = result.stats.coarsenedPairs
-    best = result
-    yield { ...best, stats: { attempts, improvements, contactCacheHits, contactCacheMisses, coarsenedPairs } }
-  }
-  if (passes === quarterPasses) return
-  for (const result of searchNestingCore(parts, { ...options, attempts: passes - quarterPasses })) {
-    attempts = quarterPasses + result.stats.attempts
-    if (!best || compareNesting(result, best) < 0) { best = result; improvements++ }
-    yield { ...best!, stats: {
-      attempts, improvements,
-      contactCacheHits: contactCacheHits + result.stats.contactCacheHits,
-      contactCacheMisses: contactCacheMisses + result.stats.contactCacheMisses,
-      coarsenedPairs: coarsenedPairs + result.stats.coarsenedPairs,
-    } }
-  }
+  yield* searchNestingCore(parts, options)
 }
 
 export const nestParts = (parts: readonly Part[], options: NestingOptions): NestingResult => {
