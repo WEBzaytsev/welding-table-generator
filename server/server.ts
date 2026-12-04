@@ -69,7 +69,7 @@ const api = async (request: IncomingMessage, response: ServerResponse, pathname:
   if (match) {
     const [, id, action] = match
     if (request.method === 'GET' && !action) return json(response, 200, getNestingJob(id))
-    if (request.method === 'DELETE' && !action) { deleteNestingJob(id); response.writeHead(204, securityHeaders); return response.end() }
+    if (request.method === 'DELETE' && !action) { deleteNestingJob(id, new URL(request.url ?? '/', 'http://localhost').searchParams.get('force') === '1'); response.writeHead(204, securityHeaders); return response.end() }
     if (request.method === 'POST' && action === 'pause') return json(response, 200, pauseNestingJob(id))
     if (request.method === 'POST' && action === 'resume') return json(response, 200, resumeNestingJob(id))
     if (request.method === 'POST' && action === 'export') {

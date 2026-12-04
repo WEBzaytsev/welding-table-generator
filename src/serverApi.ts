@@ -49,5 +49,5 @@ export const startNestingJob = (project: unknown, signal?: AbortSignal) => jsonR
 export const readNestingJob = (id: string, signal?: AbortSignal) => jsonRequest<NestingJobStatusDto>(`/api/nesting/jobs/${id}`, undefined, { signal })
 export const pauseServerNesting = (id: string) => jsonRequest<NestingJobStatusDto>(`/api/nesting/jobs/${id}/pause`, {}, {})
 export const resumeServerNesting = (id: string) => jsonRequest<NestingJobStatusDto>(`/api/nesting/jobs/${id}/resume`, {}, {})
-export const deleteServerNesting = (id: string) => jsonRequest<void>(`/api/nesting/jobs/${id}`, undefined, { method: 'DELETE' })
+export const deleteServerNesting = (id: string, force = false) => jsonRequest<void>(`/api/nesting/jobs/${id}${force ? '?force=1' : ''}`, undefined, { method: 'DELETE' })
 export const downloadNesting = (id: string, sheet?: number) => downloadFromApi(`/api/nesting/jobs/${id}/export${sheet === undefined ? '' : `?sheet=${sheet}`}`, undefined, sheet === undefined ? 'Раскрой.zip' : `Лист_${sheet + 1}.dxf`)

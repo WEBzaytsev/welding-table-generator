@@ -77,6 +77,12 @@ export function TableSheetNesting({ config, onChange, onNotice }: Props) {
   const spacing = (field: 'sheetEdgeGap' | 'sheetPartGap', label: string) => <NumberField label={`${label} (${units})`} value={display(config[field], config.units, 2)} min={0} max={Number(display(1000, config.units, 2))} step={config.units === 'mm' ? 0.5 : 0.01} onValue={value => change({ [field]: Math.max(0, Math.min(1000, readDisplay(value, config.units))) })} />
   const pause = async () => { if (job) try { setJob(await pauseServerNesting(job.id)) } catch (error) { onNotice(error instanceof Error ? error.message : 'Не удалось приостановить. Попробуйте ещё раз.') } }
   const resume = async () => { if (job) try { setJob(await resumeServerNesting(job.id)) } catch (error) { onNotice(error instanceof Error ? error.message : 'Не удалось продолжить. Попробуйте ещё раз.') } }
+  const restart = async () => {
+    if (job) try { await deleteServerNesting(job.id, true) } catch (error) {
+      if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 'job-not-found') { onNotice(error instanceof Error ? error.message : 'Не удалось начать новый расчёт. Попробуйте ещё раз.'); return }
+    }
+    setRetry(value => value + 1)
+  }
   const removeTool = (id: string) => change({ nestingTools: config.nestingTools.filter(item => item.id !== id) })
   const quantity = (id: string, copies: number) => change({ nestingTools: config.nestingTools.map(item => item.id === id ? { ...item, project: { ...item.project, copies } } : item) })
 
@@ -91,7 +97,7 @@ export function TableSheetNesting({ config, onChange, onNotice }: Props) {
       {(result?.sheets.length ?? 0) > 1 && <button className="secondary" disabled={!complete || !job} onClick={() => job && void downloadNesting(job.id).catch(error => onNotice(error instanceof Error ? error.message : 'Не удалось скачать DXF листов'))}>Все DXF · ZIP</button>}
     </div>
     {result && result.sheets.length > 0 && <label className="field"><span>Лист</span><select value={selected} onChange={event => setSheetIndex(Number(event.target.value))}>{result.sheets.map((item, index) => <option key={item.index} value={index}>Лист {index + 1} · деталей: {item.placements.length}</option>)}</select></label>}
-    <div className="nesting-search"><div className="nesting-actions">{running ? <button disabled={job?.status === 'pausing'} onClick={() => void pause()}>Приостановить</button> : job?.status === 'paused' ? <button onClick={() => void resume()}>Продолжить</button> : null}<button onClick={() => setRetry(value => value + 1)}>Рассчитать заново</button></div></div>
+    <div className="nesting-search"><div className="nesting-actions">{running ? <button disabled={job?.status === 'pausing'} onClick={() => void pause()}>Приостановить</button> : job?.status === 'paused' ? <button onClick={() => void resume()}>Продолжить</button> : null}<button onClick={() => void restart()}>Рассчитать заново</button></div></div>
     <details><summary>Зазоры и партия</summary><div className="fields">{spacing('sheetEdgeGap', 'Зазор от края листа')}{spacing('sheetPartGap', 'Зазор между деталями')}</div><NumberField label="Столов в партии" min={1} max={10} step={1} value={config.nestingCopies} onValue={copies => change({ nestingCopies: Math.max(1, Math.min(10, Math.floor(copies))) })} /></details>
   </>
 

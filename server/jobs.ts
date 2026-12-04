@@ -24,6 +24,9 @@ type Job = {
 }
 const jobs = new Map<string, Job>()
 
+export const isReusableNestingJob = (job: Pick<NestingJobStatusDto, 'revision' | 'status'>, revision: string) => job.status === 'done' && job.revision === revision
+export const shouldDeleteNestingJob = (job: Pick<NestingJobStatusDto, 'status'>, force = false) => force || job.status !== 'done'
+
 const dto = (job: Job): NestingJobStatusDto => ({
   id: job.id, revision: job.revision, status: job.status, run: job.run,
   elapsedMs: job.elapsedMs, finishReason: job.finishReason, error: job.error,
@@ -43,6 +46,8 @@ setInterval(() => {
 export const createNestingJob = (input: unknown): NestingJobStatusDto => {
   const config = parseTableInput(input)
   const revision = revisionFor(projectConfig(config))
+  const existing = [...jobs.values()].find(job => isReusableNestingJob(job, revision))
+  if (existing) { existing.touchedAt = Date.now(); return dto(existing) }
   const id = randomUUID()
   const worker = new Worker(new URL('./nesting-worker.js', import.meta.url), { workerData: { project: projectConfig(config) } })
   const job: Job = { id, revision, config, worker, running: true, busy: true, status: 'running', run: null, elapsedMs: 0, finishReason: null, error: null, touchedAt: Date.now() }
@@ -116,9 +121,9 @@ export const resumeNestingJob = (id: string) => {
   }
   return dto(job)
 }
-export const deleteNestingJob = (id: string) => {
+export const deleteNestingJob = (id: string, force = false) => {
   const job = requireJob(id)
-  stop(job)
+  if (shouldDeleteNestingJob(job, force)) stop(job)
 }
 
 const exportable = (id: string) => {
