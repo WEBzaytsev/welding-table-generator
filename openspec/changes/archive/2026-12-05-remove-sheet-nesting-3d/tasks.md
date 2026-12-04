@@ -9,7 +9,7 @@
 ## 2. Integration and delivery
 
 - [x] 2.1 Run strict OpenSpec validation, the affected tests, the production build and `git diff --check`; all must pass.
-- [ ] 2.2 Commit and fast-forward push the reviewed change, then verify exact-SHA CI, the production revision, health and absence of the sheet 3D control.
+- [x] 2.2 Commit and fast-forward push the reviewed change, then verify exact-SHA CI, the production revision, health and absence of the sheet 3D control.
 
 ## Workflow follow-up
 
