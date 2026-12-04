@@ -300,7 +300,7 @@ export default function App() {
     </>}
     visualization={<VisualizationSettings value={config} onChange={changes => setConfig(current => ({ ...current, ...changes }))} />}
     >
-    {geometryError ? <div className="three-loading socket-error" role="alert" data-error-code={geometryError.code}>{geometryError.message}</div> : view === 'sheet' ? <TableSheetNesting config={config} dark={dark} onChange={changes => setConfig(current => ({ ...current, ...changes }))} onNotice={setNotice} />
+    {geometryError ? <div className="three-loading socket-error" role="alert" data-error-code={geometryError.code}>{geometryError.message}</div> : view === 'sheet' ? <TableSheetNesting config={config} onChange={changes => setConfig(current => ({ ...current, ...changes }))} onNotice={setNotice} />
       : !preview || !layout ? <div className="three-loading" role="status">Подготавливаем чертёж…</div> : view === '2d' ? <PartsLayout layout={layout} units={config.units} label="Интерактивный 2D-чертёж сварочного стола" resetToken={0} getEngravings={part => preview.engravings[part.name] ?? []} onRemoveHole={(hole, part) => removeHole(hole, readPart(part.name))} />
       : <><div className="drawing-frame"><Suspense fallback={<div className="three-loading">Загрузка 3D…</div>}><ThreeAssembly config={config} parts={preview.parts} assembly={preview.assembly} resetToken={0} dark={dark} /></Suspense></div></>}
   </GeneratorShell>

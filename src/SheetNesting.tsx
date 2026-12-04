@@ -1,7 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { svgContourPath } from './geometry'
 import { display, projectConfig, readDisplay, type Config } from './model'
-import type { NestingResult } from './nesting'
 import { NumberField, useWideWorkspace, WorkspaceDialog } from './GeneratorWorkspace'
 import { Icon } from './Icon'
 import { DrawingViewport } from './DrawingViewport'
@@ -10,15 +9,13 @@ import { deleteServerNesting, downloadNesting, pauseServerNesting, readNestingJo
 import type { NestingJobStatusDto } from './apiContracts'
 import { toolLabels } from './tools/project'
 
-const ThreeAssembly = lazy(() => import('./ThreeAssembly').then(module => ({ default: module.ThreeAssembly })))
 type SheetSettings = { length: number; width: number; edgeGap: number; partGap: number; copies: number }
-type Props = { config: Config; dark: boolean; onChange: (patch: Partial<Config>) => void; onNotice: (message: string) => void }
+type Props = { config: Config; onChange: (patch: Partial<Config>) => void; onNotice: (message: string) => void }
 
-export function TableSheetNesting({ config, dark, onChange, onNotice }: Props) {
+export function TableSheetNesting({ config, onChange, onNotice }: Props) {
   const [job, setJob] = useState<NestingJobStatusDto | null>(null)
   const [startError, setStartError] = useState<{ code: string; message: string } | null>(null)
   const [sheetIndex, setSheetIndex] = useState(0)
-  const [mode, setMode] = useState<'3d' | '2d'>('2d')
   const [retry, setRetry] = useState(0)
   const [inspectorOpen, setInspectorOpen] = useState(false)
   const wide = useWideWorkspace()
@@ -70,7 +67,6 @@ export function TableSheetNesting({ config, dark, onChange, onNotice }: Props) {
   const sheet = result?.sheets[selected]
   const metric = result?.metrics.sheets[selected]
   const features = useMemo(() => sheet?.placements.map(item => drawingFeatures([{ part: item.part, position: item.translation, rotation: item.rotation }])) ?? [], [sheet])
-  const focused = useMemo(() => result && sheet ? { ...result, sheets: [sheet], placements: sheet.placements } : undefined, [result, sheet])
   const units = config.units === 'mm' ? 'мм' : 'дюйм'
   const error = startError ?? job?.error
   const complete = !error && run?.phase === 'nesting' && result?.validation.valid && !result.unplaced.length && result.placements.length > 0
@@ -100,9 +96,7 @@ export function TableSheetNesting({ config, dark, onChange, onNotice }: Props) {
   </>
 
   return <div className="sheet-workspace"><div className="sheet-canvas">
-    {focused ? mode === '3d' ? <Suspense fallback={<div className="three-loading">Загрузка 3D…</div>}><ThreeAssembly config={config} parts={[]} assembly={{ plates: [], tubes: [] }} dark={dark} resetToken={0} nesting={focused as NestingResult} /></Suspense>
-      : <DrawingViewport bounds={{ width: settings.length, height: settings.width }} parts={features} geometryKey={`${selected}:${JSON.stringify(features)}`} units={config.units} label={`Раскладка резки на листе ${selected + 1}`}><g><rect className="stock-outline" x={0} y={0} width={settings.length} height={settings.width} /><rect className="stock-margin" x={settings.edgeGap} y={settings.edgeGap} width={Math.max(0, settings.length - 2 * settings.edgeGap)} height={Math.max(0, settings.width - 2 * settings.edgeGap)} />{metric && metric.remnant.width > 0 && metric.remnant.height > 0 && <rect className="stock-remnant" {...metric.remnant} />}{sheet!.placements.map(item => <g key={`${item.part.name}:${item.instance}`} className="nested-part" transform={`translate(${item.translation.x} ${item.translation.y}) rotate(${item.rotation})`}><title>{item.part.label} · {item.instance + 1} · {item.rotation}°</title><path d={item.part.contours.map(svgContourPath).join(' ')} fillRule="evenodd" />{item.part.holes.map(hole => <circle key={hole.id} cx={hole.x} cy={hole.y} r={hole.d / 2} />)}{(job?.engravings[item.part.name] ?? []).map((line, index) => <line key={index} className="nested-engraving" x1={line.from.x} y1={line.from.y} x2={line.to.x} y2={line.to.y} />)}</g>)}</g></DrawingViewport>
+    {sheet ? <DrawingViewport bounds={{ width: settings.length, height: settings.width }} parts={features} geometryKey={`${selected}:${JSON.stringify(features)}`} units={config.units} label={`Раскладка резки на листе ${selected + 1}`}><g><rect className="stock-outline" x={0} y={0} width={settings.length} height={settings.width} /><rect className="stock-margin" x={settings.edgeGap} y={settings.edgeGap} width={Math.max(0, settings.length - 2 * settings.edgeGap)} height={Math.max(0, settings.width - 2 * settings.edgeGap)} />{metric && metric.remnant.width > 0 && metric.remnant.height > 0 && <rect className="stock-remnant" {...metric.remnant} />}{sheet.placements.map(item => <g key={`${item.part.name}:${item.instance}`} className="nested-part" transform={`translate(${item.translation.x} ${item.translation.y}) rotate(${item.rotation})`}><title>{item.part.label} · {item.instance + 1} · {item.rotation}°</title><path d={item.part.contours.map(svgContourPath).join(' ')} fillRule="evenodd" />{item.part.holes.map(hole => <circle key={hole.id} cx={hole.x} cy={hole.y} r={hole.d / 2} />)}{(job?.engravings[item.part.name] ?? []).map((line, index) => <line key={index} className="nested-engraving" x1={line.from.x} y1={line.from.y} x2={line.to.x} y2={line.to.y} />)}</g>)}</g></DrawingViewport>
       : <div className="three-loading" role="status">{error ? 'Не удалось подготовить раскладку' : 'Подбираем раскладку…'}</div>}
-    <div className="sheet-view-tools"><button aria-pressed={mode === '2d'} onClick={() => setMode('2d')}>План резки 2D</button><button aria-pressed={mode === '3d'} onClick={() => setMode('3d')}>3D</button></div>
   </div>{wide ? <section className="sheet-panel" aria-labelledby="nesting-title">{inspector}</section> : <><button className="sheet-mobile-summary" aria-haspopup="dialog" aria-controls="sheet-dialog" onClick={() => setInspectorOpen(true)}><span><strong>{complete && result ? `Деталей: ${result.placements.length} · листов: ${result.sheets.length}` : 'Раскладка на листах'}</strong><small>{statusLabel}</small></span><Icon name="chevron" /></button><WorkspaceDialog id="sheet-dialog" title="Раскладка на листах" className="sheet-dialog" open={inspectorOpen} onClose={() => setInspectorOpen(false)}><div className="sheet-inspector">{inspector}</div></WorkspaceDialog></>}</div>
 }

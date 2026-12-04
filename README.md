@@ -20,7 +20,7 @@ The header switches between **Table generator** and **Tools**. **2D Parts**, **3
 
 ## Sheet nesting
 
-The **Sheet nesting** view performs contour-aware placement with cached no-fit regions, deterministic order/orientation search and progressive verified results. Inspect each sheet in 3D or 2D, pause and continue the search, and nest batches of identical tables. Rotations are selected automatically. It minimizes sheet count first, then prefers clear edge strips rather than merely displaying a coverage percentage.
+The **Sheet nesting** view performs contour-aware placement with cached no-fit regions, deterministic order/orientation search and progressive verified results. Inspect each sheet directly in the interactive 2D cutting plan, pause and continue the search, and nest batches of identical tables. Rotations are selected automatically. It minimizes sheet count first, then prefers clear edge strips rather than merely displaying a coverage percentage.
 
 Exports retain native DXF lines/arcs/circles and include a reproducible placement manifest and project settings. Missing, stale or invalid placements block export. The search is heuristic, not a universal optimality guarantee; kerf, lead-ins, clamping and cutting sequence still require CAM review.
 

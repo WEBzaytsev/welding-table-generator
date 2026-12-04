@@ -4,10 +4,9 @@ import { AssemblyViewport, type AssemblyPartInfo, type AssemblyPartMesh, type As
 import { addDimensionLine, dimensionLabel, disposeObject3D, extrudedPartMesh } from './assemblyGeometry'
 import { display, type Config } from './model'
 import type { FabricationPart } from './geometry'
-import type { NestingResult } from './nesting'
 import type { TableAssemblyDto, TableAssemblyPlateDto } from './apiContracts'
 
-type Props = { config: Config; resetToken: number; dark: boolean; parts: FabricationPart[]; assembly: TableAssemblyDto; nesting?: NestingResult }
+type Props = { config: Config; resetToken: number; dark: boolean; parts: FabricationPart[]; assembly: TableAssemblyDto }
 type Part = FabricationPart
 type PartInfo = AssemblyPartInfo
 type PartMesh = AssemblyPartMesh
@@ -102,33 +101,6 @@ export const rebuildAssembly = (runtime: AssemblyRuntime, config: Config, parts:
   rebuildDimensions(runtime, config)
 }
 
-export const rebuildSheets = (runtime: AssemblyRuntime, config: Config, nesting: NestingResult) => {
-  disposeObject3D(runtime.assembly)
-  runtime.assembly.clear()
-  disposeObject3D(runtime.dimensions)
-  runtime.dimensions.clear()
-  runtime.meshes = []
-  runtime.factor = 0
-  runtime.targetFactor = 0
-  runtime.assembly.position.set(0, 0, 0)
-  const spacing = config.sheetLength * 1.08
-  const origin = (nesting.sheets.length - 1) * spacing / 2
-  nesting.sheets.forEach((sheet, index) => {
-    const sheetX = index * spacing - origin
-    const halfX = config.sheetLength / 2
-    const halfY = config.sheetWidth / 2
-    const points = [new THREE.Vector3(-halfX, 0, -halfY), new THREE.Vector3(halfX, 0, -halfY), new THREE.Vector3(halfX, 0, halfY), new THREE.Vector3(-halfX, 0, halfY), new THREE.Vector3(-halfX, 0, -halfY)]
-    const outline = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: runtime.colors.dim }))
-    outline.position.x = sheetX
-    runtime.assembly.add(outline)
-    sheet.placements.forEach(placement => plate(runtime, placement.part, config, {
-      position: [sheetX + placement.translation.x - halfX, config.thickness / 2, halfY - placement.translation.y],
-      rotation: [-Math.PI / 2, 0, placement.rotation * Math.PI / 180], explode: [0, 0, 0],
-      displayWidth: placement.part.width, displayHeight: placement.part.height, weightKg: 0,
-    }))
-  })
-}
-
 const resetCamera = (runtime: AssemblyRuntime, config: Config) => {
   const extent = Math.max(config.length, config.width)
   runtime.camera.position.set(extent * 1.2, extent * 0.8, extent * 1.2)
@@ -145,26 +117,11 @@ const focusCornerMount = (runtime: AssemblyRuntime, assembly: TableAssemblyDto) 
   runtime.controls.update()
 }
 
-export function ThreeAssembly({ config, resetToken, dark, parts, assembly, nesting }: Props) {
-  const build = useCallback((runtime: AssemblyRuntime) => {
-    if (nesting) rebuildSheets(runtime, config, nesting)
-    else rebuildAssembly(runtime, config, parts, assembly)
-  }, [parts, assembly, nesting, config.showDimensions, config.units])
-  const reset = useCallback((runtime: AssemblyRuntime) => {
-    if (nesting) {
-      const extent = Math.max(config.sheetLength * Math.max(1, nesting.sheets.length) * 1.08, config.sheetWidth)
-      runtime.camera.far = Math.max(100000, extent * 6)
-      runtime.camera.updateProjectionMatrix()
-      runtime.controls.maxDistance = Math.max(18000, extent * 5)
-      runtime.camera.position.set(extent * 0.6, extent * 1.1, extent * 0.7)
-      runtime.controls.target.set(0, 0, 0)
-      runtime.controls.update()
-    } else resetCamera(runtime, config)
-  }, [config, nesting])
+export function ThreeAssembly({ config, resetToken, dark, parts, assembly }: Props) {
+  const build = useCallback((runtime: AssemblyRuntime) => rebuildAssembly(runtime, config, parts, assembly), [parts, assembly, config.showDimensions, config.units])
+  const reset = useCallback((runtime: AssemblyRuntime) => resetCamera(runtime, config), [config])
   const focus = useCallback((runtime: AssemblyRuntime) => focusCornerMount(runtime, assembly), [assembly])
-  const theme = useCallback((runtime: AssemblyRuntime) => {
-    if (!nesting) rebuildDimensions(runtime, config)
-  }, [config, nesting])
+  const theme = useCallback((runtime: AssemblyRuntime) => rebuildDimensions(runtime, config), [config])
 
   return <AssemblyViewport
     dark={dark}
@@ -172,15 +129,15 @@ export function ThreeAssembly({ config, resetToken, dark, parts, assembly, nesti
     build={build}
     resetCamera={reset}
     initialExtent={Math.max(config.length, config.width)}
-    ariaLabel={nesting ? 'Интерактивная 3D-раскладка на листах' : 'Интерактивная 3D-сборка сварочного стола'}
+    ariaLabel="Интерактивная 3D-сборка сварочного стола"
     errorMessage="3D-просмотр недоступен. Используйте 2D-чертёж или раскрой."
     hostClassName="three-canvas"
     errorClassName="three-loading"
-    renderHoles={nesting ? true : config.renderHoles}
+    renderHoles={config.renderHoles}
     highlighting={config.highlighting}
     exploded={config.exploded}
-    cameraKey={nesting ? 'sheet' : 'assembly'}
-    focusCamera={!nesting && assembly.focus ? focus : undefined}
+    cameraKey="assembly"
+    focusCamera={assembly.focus ? focus : undefined}
     onThemeChange={theme}
   />
 }

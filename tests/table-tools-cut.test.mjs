@@ -3,14 +3,13 @@ import { after, before, test } from 'node:test'
 import { createServer } from 'vite'
 import JSZip from 'jszip'
 import DxfParser from 'dxf-parser'
-import * as THREE from 'three'
 
-let server, model, tools, cut, jobs, nesting, settings, codec, dxf, geometry, viewer
+let server, model, tools, cut, jobs, nesting, settings, codec, dxf, geometry
 before(async () => {
   server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } })
-  ;[model, tools, cut, jobs, nesting, settings, codec, dxf, geometry, viewer] = await Promise.all([
+  ;[model, tools, cut, jobs, nesting, settings, codec, dxf, geometry] = await Promise.all([
     '/src/model.ts', '/src/tools/project.ts', '/src/tableCutJob.ts', '/src/nestingJob.ts', '/src/nesting.ts',
-    '/src/nestingSettings.ts', '/src/tableProject.ts', '/src/dxf.ts', '/src/geometry.ts', '/src/ThreeAssembly.tsx',
+    '/src/nestingSettings.ts', '/src/tableProject.ts', '/src/dxf.ts', '/src/geometry.ts',
   ].map(path => server.ssrLoadModule(path)))
 })
 after(async () => { await server?.close() })
@@ -248,26 +247,4 @@ test('automatic nesting completion requires a stable complete lower-bound result
   assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, stats: { ...result.stats, attempts: 32, phases: phases(8, 0) } } }, 8, 59_999), 'converged')
   assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, stats: { ...result.stats, attempts: 32, phases: phases(8) } } }, 8, 60_000), 'time-limit')
   assert.equal(jobs.automaticNestingFinish({ ...run, result: { ...result, unplaced: [{}] } }, 8, 60_000), 'time-limit')
-})
-
-test('actual shared Three sheet renderer keeps every mixed part and the same rigid placements as DXF', () => {
-  const c = table({ nestingTools: [selection('ext', 'extension'), selection('square', 'square'), selection('bracket', 'cornerBracket'), selection('compact', 'compactExtension'), selection('vise', 'viseModule')] })
-  const run = finish(c)
-  const runtime = { assembly: new THREE.Group(), dimensions: new THREE.Group(), meshes: [], metal: new THREE.MeshStandardMaterial(), colors: { edge: 0, dim: 0 }, renderHoles: true, factor: 0, targetFactor: 0 }
-  viewer.rebuildSheets(runtime, c, run.result)
-  runtime.assembly.updateMatrixWorld(true)
-  const placements = run.result.sheets.flatMap(s => s.placements)
-  assert.equal(runtime.meshes.length, placements.length)
-  runtime.meshes.forEach((mesh, index) => {
-    const p = placements[index], sheetPosition = run.result.sheets.findIndex(s => s.index === p.sheet)
-    const transformed = nesting.transformNestingPoint({ x: 12.3, y: 45.6 }, p)
-    const actual = mesh.localToWorld(new THREE.Vector3(12.3, 45.6, 0))
-    const offset = (sheetPosition - (run.result.sheets.length - 1) / 2) * c.sheetLength * 1.08
-    assert.ok(Math.abs(actual.x - (offset + transformed.x - c.sheetLength / 2)) < 1e-6)
-    assert.ok(Math.abs(actual.z - (c.sheetWidth / 2 - transformed.y)) < 1e-6)
-    assert.equal(mesh.userData.part, p.part.name)
-    assert.equal(mesh.userData.holesCount, p.part.holes.length)
-    if (p.part.name.startsWith('tool:')) assert.equal(mesh.userData.dims, `${p.part.width.toFixed(0)} × ${p.part.height.toFixed(0)} мм`)
-  })
-  runtime.metal.dispose()
 })
