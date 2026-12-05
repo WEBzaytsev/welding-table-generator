@@ -89,6 +89,24 @@ test('rotated nested parts retain exact hole centres and edge coordinates', () =
   near(edge.x, 200); near(edge.y, 337.5); assert.equal(edge.kind, 'edge')
 })
 
+test('ruler Shift constraint selects an exact dominant axis without corrupting snap metadata', () => {
+  const origin = { x: 20, y: 30 }
+  const horizontal = drawing.constrainMeasurementPoint(origin, { x: 90, y: 42, kind: 'vertex', label: 'Plate' })
+  assert.deepEqual(horizontal, { x: 90, y: 30, kind: 'free', label: '' })
+
+  const vertical = drawing.constrainMeasurementPoint(origin, { x: 28, y: -50, kind: 'edge', label: 'Plate' })
+  assert.deepEqual(vertical, { x: 20, y: -50, kind: 'free', label: '' })
+
+  const tie = drawing.constrainMeasurementPoint(origin, { x: 60, y: 70, kind: 'free', label: '' })
+  assert.deepEqual(tie, { x: 60, y: 30, kind: 'free', label: '' })
+
+  const aligned = { x: 20, y: 75, kind: 'centre', label: 'Hole' }
+  assert.strictEqual(drawing.constrainMeasurementPoint(origin, aligned), aligned)
+
+  const unconstrained = { x: 58, y: 73, kind: 'midpoint', label: 'Plate' }
+  assert.strictEqual(drawing.constrainMeasurementPoint(origin, unconstrained, false), unconstrained)
+})
+
 test('vise native radial tips and corners yield the real 15 mm setbacks', () => {
   const project = tools.toolDefaults.viseModule
   const part = tools.projectParts(project, { thickness: 8 }).find(part => part.name === 'viseTop')

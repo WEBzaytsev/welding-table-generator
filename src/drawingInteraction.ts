@@ -78,6 +78,14 @@ export function snapDrawingPoint(point: Point, features: Pick<DrawingFeatures, '
   return nearest
 }
 
+export function constrainMeasurementPoint(origin: Point, candidate: SnapPoint, enabled = true): SnapPoint {
+  if (!enabled) return candidate
+  const horizontal = Math.abs(candidate.x - origin.x) >= Math.abs(candidate.y - origin.y)
+  const constrained = horizontal ? { x: candidate.x, y: origin.y } : { x: origin.x, y: candidate.y }
+  if (constrained.x === candidate.x && constrained.y === candidate.y) return candidate
+  return { ...constrained, kind: 'free', label: '' }
+}
+
 export const measurementValues = ({ start, end }: Pick<Measurement, 'start' | 'end'>) => ({
   length: distance(start, end), dx: end.x - start.x, dy: end.y - start.y,
   angle: Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI,

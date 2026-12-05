@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode
 import { Icon } from './Icon'
 import { display, type Config } from './model'
 import type { Point } from './geometry'
-import { drawingPoint, fitDrawing, measurementValues, resizeDrawing, screenPoint, snapDrawingPoint, zoomDrawing, type DrawingBounds, type DrawingCamera, type DrawingFeatures, type Measurement, type SnapPoint } from './drawingInteraction'
+import { constrainMeasurementPoint, drawingPoint, fitDrawing, measurementValues, resizeDrawing, screenPoint, snapDrawingPoint, zoomDrawing, type DrawingBounds, type DrawingCamera, type DrawingFeatures, type Measurement, type SnapPoint } from './drawingInteraction'
 import { PanControls, ZoomControls } from './ViewportControls'
 
 type DrawingTool = 'pan' | 'measure' | 'holes'
@@ -79,6 +79,12 @@ export function DrawingViewport({ bounds, parts, geometryKey, label, units, chil
     const world = drawingPoint(point, cameraRef.current)
     return snap && precision === 'snap' ? snapDrawingPoint(world, features, 10 / cameraRef.current.scale) : { ...world, kind: 'free', label: '' }
   }
+  const pickMeasurement = (point: Point, precision: 'snap' | 'free', constrain: boolean): SnapPoint => {
+    const candidate = pick(point, precision)
+    if (!draft) return candidate
+    const origin = draft.kind === 'edit' && draft.endpoint === 'start' ? draft.end : draft.start
+    return constrainMeasurementPoint(origin, candidate, constrain)
+  }
   const updateEnd = (point: SnapPoint) => setDraft(current => !current ? current : current.kind === 'edit' ? { ...current, [current.endpoint]: point } : { ...current, end: point })
   const finishPoint = (point: SnapPoint) => {
     if (!draft) { setDraft({ kind: 'new', start: point, end: point }); return }
@@ -120,7 +126,7 @@ export function DrawingViewport({ bounds, parts, geometryKey, label, units, chil
     }
     if (pointer?.intent === 'pan' && previous) { pan(point.x - previous.x, point.y - previous.y); return }
     if (tool === 'measure') {
-      const next = pick(point, event.altKey ? 'free' : 'snap')
+      const next = pickMeasurement(point, event.altKey ? 'free' : 'snap', event.shiftKey)
       setCursor(next); updateEnd(next)
     }
   }
@@ -129,7 +135,7 @@ export function DrawingViewport({ bounds, parts, geometryKey, label, units, chil
     pointers.current.delete(event.pointerId); pinch.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     if (!pointer || pointer.moved || pointer.intent !== 'pick' || event.type === 'pointercancel') return
-    if (tool === 'measure') finishPoint(pick(local(event), event.altKey ? 'free' : 'snap'))
+    if (tool === 'measure') finishPoint(pickMeasurement(local(event), event.altKey ? 'free' : 'snap', event.shiftKey))
     if (tool === 'holes') onPickHole?.(pointer.target)
   }
   const chooseTool = (next: DrawingTool) => { setTool(next); setDraft(null); setCursor(null) }
@@ -157,7 +163,7 @@ export function DrawingViewport({ bounds, parts, geometryKey, label, units, chil
         <button aria-label="Измерить" aria-pressed={tool === 'measure'} onClick={() => chooseTool('measure')} title="Измерить между двумя точками (M)"><Icon name="ruler" /><span>Измерить</span></button>
         {onPickHole && <button aria-label="Удалить отверстия" aria-pressed={tool === 'holes'} onClick={() => chooseTool('holes')} title="Удалить отверстие"><Icon name="trash" /><span>Отверстия</span></button>}
       </div>
-      <details className="viewport-help"><summary aria-label="Справка по управлению чертежом"><Icon name="info" /></summary><div>Перетаскивайте чертёж для панорамирования. Колесо мыши или жест щипка меняют масштаб относительно указателя. В режиме измерения выберите две точки; для панорамирования удерживайте пробел, среднюю или правую кнопку мыши. Alt отключает привязку. F вписывает чертёж, стрелки перемещают вид, Esc отменяет текущую точку.</div></details>
+      <details className="viewport-help"><summary aria-label="Справка по управлению чертежом"><Icon name="info" /></summary><div>Перетаскивайте чертёж для панорамирования. Колесо мыши или жест щипка меняют масштаб относительно указателя. В режиме измерения выберите две точки; Shift выравнивает линейку по горизонтали или вертикали. Для панорамирования удерживайте пробел, среднюю или правую кнопку мыши. Alt отключает привязку. F вписывает чертёж, стрелки перемещают вид, Esc отменяет текущую точку.</div></details>
     </div>
     <div className="drawing-context">
       <strong>2D-чертёж</strong>
@@ -197,6 +203,6 @@ export function DrawingViewport({ bounds, parts, geometryKey, label, units, chil
         </li>)}</ol></details>}
         {draft && <button className="measure-cancel" onClick={() => setDraft(null)}>Отменить точку</button>}
       </aside>}
-    <div className="viewport-status"><PanControls onPan={pan} /><span>{tool === 'holes' ? 'Нажмите на отверстие, чтобы удалить его' : tool === 'measure' ? 'Две точки · пробел и перетаскивание — панорама' : 'Перетаскивание — панорама · колесо — масштаб'}</span><ZoomControls onZoom={zoom} onFit={fit} /></div>
+    <div className="viewport-status"><PanControls onPan={pan} /><span>{tool === 'holes' ? 'Нажмите на отверстие, чтобы удалить его' : tool === 'measure' ? 'Две точки · Shift — горизонталь/вертикаль · пробел и перетаскивание — панорама' : 'Перетаскивание — панорама · колесо — масштаб'}</span><ZoomControls onZoom={zoom} onFit={fit} /></div>
   </div>
 }
