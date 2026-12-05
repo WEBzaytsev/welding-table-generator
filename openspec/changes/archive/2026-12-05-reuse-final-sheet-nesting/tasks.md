@@ -9,7 +9,7 @@
 ## 2. Integration and delivery
 
 - [x] 2.1 Run strict OpenSpec validation, the relevant focused tests, the full test suite, the production build and `git diff --check`; all must pass.
-- [ ] 2.2 Commit and fast-forward push the reviewed change, wait for exact-SHA CI/deployment, then verify the production revision, container health, `/healthz`, reuse of an unchanged completed result and fresh calculation on explicit recalculation.
+- [x] 2.2 Commit and fast-forward push the reviewed change, wait for exact-SHA CI/deployment, then verify the production revision, container health, `/healthz`, reuse of an unchanged completed result and fresh calculation on explicit recalculation.
 
 ## Workflow follow-up
 
