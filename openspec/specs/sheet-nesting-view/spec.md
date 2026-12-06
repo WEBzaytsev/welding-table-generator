@@ -7,15 +7,17 @@ Defines how operators inspect generated sheet layouts as direct, fabrication-ori
 ## Requirements
 
 ### Requirement: Sheet layouts use only the 2D cutting plan
-The sheet-nesting workspace SHALL present each selected sheet through the interactive 2D cutting plan and SHALL NOT offer a sheet-specific 3D mode.
+The sheet-nesting workspace SHALL present every generated sheet together in one interactive 2D cutting plan and SHALL NOT offer a sheet selector or a sheet-specific 3D mode.
 
 #### Scenario: Verified layout is available
-- **WHEN** the worker returns a verified layout for the selected sheet
+- **WHEN** the worker returns a verified layout that uses one configured sheet
 - **THEN** the workspace displays its contours, holes, engraving and remaining edge strip in the interactive 2D cutting plan
+- **AND** states that all parts fit on one sheet of the configured dimensions
 
 #### Scenario: Operator inspects another sheet
-- **WHEN** the operator selects a different sheet from a multi-sheet result
-- **THEN** the same 2D cutting-plan surface updates to that sheet without a 2D/3D mode selector
+- **WHEN** the worker returns a verified layout that uses more than one configured sheet
+- **THEN** the workspace displays all generated sheets together in the same interactive 2D cutting plan without a sheet selector
+- **AND** states that one configured sheet is insufficient and identifies the total number of sheets required
 
 ### Requirement: Completed layouts are reused for an unchanged project
 While a completed server result remains available, the sheet-nesting workspace SHALL reuse it when its canonical project revision matches the current fabrication inputs. It SHALL start a fresh search when those inputs change or the operator explicitly requests recalculation.
