@@ -275,6 +275,7 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; padding: 0; accent-c
 .sheet-panel h3, .sheet-inspector h3 { margin: 0; font-size: 16px; }
 .nesting-status { font-size: 11px; color: var(--muted); }
 .nesting-summary { font-size: 14px; font-weight: 500; color: var(--text); margin: 16px 0; }
+.nesting-summary[data-multiple='true'] { padding-left: 10px; border-left: 3px solid var(--error); }
 
 .nesting-search { padding-block: 16px; margin-block: 16px; border-block: 1px solid var(--border); }
 .nesting-search .field { margin-top: 0; }
@@ -304,6 +305,7 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; padding: 0; accent-c
 .stock-outline { fill: var(--drawing-fill); stroke: var(--muted); stroke-width: 1; }
 .stock-margin { fill: none; stroke: var(--error); stroke-dasharray: 6 6; stroke-width: 1; }
 .stock-remnant { fill: #59ad7820; stroke: var(--success); stroke-dasharray: 6 4; stroke-width: 1; }
+.stock-label { fill: var(--text); stroke: var(--paper); stroke-width: 6px; paint-order: stroke; font-family: var(--sans); font-weight: 600; pointer-events: none; }
 .nested-part path { fill: var(--paper); stroke: var(--drawing-ink); stroke-width: 1.2; }
 .nested-part circle { fill: var(--drawing-fill); stroke: var(--drawing-ink); stroke-width: .8; }
 .sheet-mobile-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 16px; min-height: 56px; border-top: 1px solid var(--border); background: var(--surface); text-align: left; }

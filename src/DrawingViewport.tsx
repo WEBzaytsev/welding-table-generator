@@ -10,11 +10,11 @@ type Draft = { kind: 'new'; start: SnapPoint; end: SnapPoint } | { kind: 'edit';
 type Pointer = { start: Point; last: Point; intent: 'pan' | 'pick'; moved: boolean; target: EventTarget | null }
 type Props = {
   bounds: DrawingBounds; parts: DrawingFeatures[]; geometryKey: string; label: string; units: Config['units']
-  children: ReactNode; resetToken?: number; onPickHole?: (target: EventTarget | null) => void
+  children: ReactNode; resetToken?: number; sizeLabel?: string; onPickHole?: (target: EventTarget | null) => void
 }
 const snapLabels = { free: 'Свободная точка', vertex: 'Конечная точка', midpoint: 'Середина', centre: 'Центр', edge: 'На контуре' }
 
-export function DrawingViewport({ bounds, parts, geometryKey, label, units, children, resetToken = 0, onPickHole }: Props) {
+export function DrawingViewport({ bounds, parts, geometryKey, label, units, children, resetToken = 0, sizeLabel, onPickHole }: Props) {
   const area = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null)
   const [size, setSize] = useState<DrawingBounds>({ width: 1, height: 1 })
   const [camera, setCamera] = useState<DrawingCamera>({ scale: 1, x: 0, y: 0 })
@@ -167,7 +167,7 @@ export function DrawingViewport({ bounds, parts, geometryKey, label, units, chil
     </div>
     <div className="drawing-context">
       <strong>2D-чертёж</strong>
-      <span className="drawing-size">{format(bounds.width)} × {format(bounds.height)} {unit}</span>
+      <span className="drawing-size">{sizeLabel ?? `${format(bounds.width)} × ${format(bounds.height)} ${unit}`}</span>
     </div>
     <div className="drawing-surface" ref={area}>
       <svg ref={svg} className="layout" viewBox={`0 0 ${size.width} ${size.height}`} aria-label={label} role="application" tabIndex={0}

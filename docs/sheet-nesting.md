@@ -5,10 +5,10 @@ The sheet planner sends the complete welding-table project and selected Tools to
 ## Using it
 
 1. Set **Sheet size** in the sidebar and open **Sheet nesting**.
-2. The first verified layout appears in the interactive 2D cutting plan while the server worker continues improving it. Select a sheet to inspect it. The green rectangle is a clear edge strip, with the requested part gap excluded; it is not a cut line or a complete inventory of usable offcuts.
+2. The first verified layout appears in the interactive 2D cutting plan while the server worker continues improving it. Every required sheet is visible together in that plan; there is no sheet selector. A multi-sheet result states explicitly that the inventory does not fit on one sheet of the configured dimensions. The green rectangles are clear edge strips, with the requested part gap excluded; they are not cut lines or a complete inventory of usable offcuts.
 3. In **Spacing & batch**, set the edge and inter-part gaps and number of identical tables to cut together. These settings are saved in project JSON and share links. Batch quantity changes only sheet nesting; rotation is automatic.
 4. The search stops automatically only after it has found a complete validated layout at the area-based lower bound for sheet count, completed the required seed, contour-contact, fine-angle and elite-compaction work, and seen no objective improvement in eight variants. A 60-second compute limit still bounds searches that cannot reach that condition. **Pause search** finishes the current pass; **Continue improving** resumes the same server job and contact cache. Leaving this view deletes an unfinished job but retains a completed result for the unchanged project during the server's 15-minute inactivity window. **Restart** discards that result explicitly, and changed fabrication settings use a different project revision. The retained result is the best verified layout found, not a proof of global optimality. The displayed time is worker compute time, not wall-clock time spent paused or rendering.
-5. **Download sheet DXFs (ZIP)** exports the best verified result available at that moment, even while the search continues. Missing parts, invalid geometry, stale settings, duplicates and clearance violations prevent export.
+5. A single-sheet result downloads directly as DXF. A multi-sheet result downloads every sheet in one ZIP. Export uses the best verified result available at that moment, even while the search continues. Missing parts, invalid geometry, stale settings, duplicates and clearance violations prevent export.
 
 The search starts with twelve deterministic 0°/90°/180°/270° seed orders. Passes 13–20 add contour contacts and one deterministic 15°-grid orientation for one part family per pass; passes 21–24 complete the proven quarter-turn contour baseline. From pass 25, refinement includes elite order/orientation mutations scored against the whole occupied sheet extent; at least eight elite passes are required before convergence. If a part cannot fit the sheet at a quarter turn, it tries all configured orientations immediately. No mirroring is performed. Limits: 256 part instances, 32 sheets, 24 orientations and 4,096 search passes. A numeric edit is debounced; changing theme or mm/in display does not restart the calculation.
 
@@ -47,7 +47,7 @@ The contact search is heuristic and uses a finite set of orientations. It is not
 
 ## Reproducible exports
 
-The nesting workspace downloads one selected sheet directly as DXF. When the result spans several sheets, **All DXF · ZIP** contains only `Sheet_N.dxf` files with nominal cutting and engraving geometry. It never adds project JSON, a layout manifest, README or other explanatory files to an operator archive.
+The nesting workspace downloads a one-sheet result directly as DXF. When the result spans several sheets, **All DXF · ZIP** contains only `Sheet_N.dxf` files with nominal cutting and engraving geometry. It never adds project JSON, a layout manifest, README or other explanatory files to an operator archive.
 
 The coordinate origin is the lower-left corner of the sheet. Placements rotate about the source part origin and then translate. The active server job retains exact transforms for validation and DXF generation; they are not exposed as a second operator-facing data format.
 
