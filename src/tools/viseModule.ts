@@ -17,7 +17,7 @@ export const viseModuleDefaults: ViseModuleConfig = {
   tipHeight: 50, tabWidth: 20, clearance: 0.2,
 }
 export const viseModuleLimits: Record<Exclude<keyof ViseModuleConfig, 'grid'>, { min: number; max: number; step: number }> = {
-  length: { min: 200, max: 600, step: 50 }, width: { min: 200, max: 600, step: 50 },
+  length: { min: 150, max: 600, step: 10 }, width: { min: 150, max: 600, step: 10 },
   height: { min: 100, max: 200, step: 10 },
   holeDiameter: { min: 10, max: 28, step: 1 }, holePitch: { min: 40, max: 100, step: 5 }, holeInset: { min: 20, max: 50, step: 1 },
   slotWidth: { min: 10, max: 28, step: 1 }, slotInnerRadius: { min: 20, max: 80, step: 1 },
@@ -87,8 +87,7 @@ export const viseModuleParts = (config: ViseModuleConfig, thickness: number): Pa
   const topNear = holeInset + holePitch
   const lastStation = (span: number) => holeInset + Math.floor((span - 2 * holeInset) / holePitch) * holePitch
   const topFar = (span: number) => holeInset + (Math.floor((span - 2 * holeInset) / holePitch) - 1) * holePitch
-  if (topFar(length) <= topNear || topFar(width) <= topNear)
-    throw new FabricationError('missing-grid-row', 'Для модуля тисков нужны восемь крайних отверстий на верхней пластине и пригодные диагональные ряды на стенках')
+  const compact = length < 200 || width < 200
   const radialSlots = Array.from({ length: 8 }, (_, index) => {
     const angle = index * 45, radians = angle * Math.PI / 180, ux = Math.cos(radians), uy = Math.sin(radians)
     const boundary = Math.min(length / (2 * Math.abs(ux)), width / (2 * Math.abs(uy)))
@@ -96,7 +95,7 @@ export const viseModuleParts = (config: ViseModuleConfig, thickness: number): Pa
     const radius = config.slotInnerRadius + slotLength / 2
     return capsuleContour(point(length / 2 + radius * ux, width / 2 + radius * uy), slotLength, config.slotWidth, angle)
   })
-  const topHoles = [
+  const topHoles = compact ? [hole('center', length / 2, width / 2)] : [
     ...[topNear, topFar(length)].flatMap(x => [hole(`top:${x}:near`, x, holeInset), hole(`top:${x}:far`, x, lastStation(width))]),
     ...[topNear, topFar(width)].flatMap(y => [hole(`top:near:${y}`, holeInset, y), hole(`top:far:${y}`, lastStation(length), y)]),
     hole('center', length / 2, width / 2),

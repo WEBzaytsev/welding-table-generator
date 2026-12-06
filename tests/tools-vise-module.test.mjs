@@ -84,7 +84,7 @@ test('vise has five cut plates, eight independent native radial slots and an ope
 
 test('vise size/stock/grid matrix preserves native contours and complete fixed-datum mounting rows', () => {
   let checked = 0
-  for (const [length, width] of [[200, 200], [250, 250], [350, 350], [450, 250], [250, 450]]) for (const height of [100, 150])
+  for (const [length, width] of [[150, 150], [160, 160], [200, 200], [250, 250], [350, 350], [450, 250], [250, 450]]) for (const height of [100, 150])
     for (const thickness of [4, 6, 8]) for (const grid of ['square', 'staggered']) for (const clearance of [0, .2, 1]) {
       const c = { ...vise.viseModuleDefaults, length, width, height, thickness, grid, clearance }
       const parts = viseParts(c), mount = parts.find(p => p.name === 'viseMount')
@@ -103,15 +103,28 @@ test('vise size/stock/grid matrix preserves native contours and complete fixed-d
         assert.ok(contours.nativePointContourDistance(h, contour) >= h.d / 2 + 8 - 1e-6)
       checked++
     }
-  assert.equal(checked, 180)
+  assert.equal(checked, 252)
 })
 
-test('minimum 200 mm vise keeps locating joints clear of radial slots', () => {
+test('compact vise keeps eight radial slots and a two-by-three D16 mounting wall', () => {
+  for (const size of [150, 160]) {
+    const project = { ...tools.defaultViseModuleProject, size: { ...vise.viseModuleDefaults, length: size, width: size } }
+    assert.deepEqual(tools.parseToolProject(tools.projectJson(project)), project)
+    const [top, mount] = viseParts(project.size)
+    assert.equal(top.contours.length, 9)
+    assert.deepEqual(top.holes.map(hole => [hole.id, hole.x, hole.y]), [['center', size / 2, size / 2]])
+    assert.equal(mount.holes.length, 6)
+    assert.deepEqual([...new Set(mount.holes.map(hole => hole.x))], [25, 75, 125])
+    assert.deepEqual([...new Set(mount.holes.map(hole => hole.y))], [75, 25])
+  }
+})
+
+test('200 mm full-size vise keeps locating joints clear of radial slots', () => {
   const c = { ...vise.viseModuleDefaults, length: 200, width: 200 }
   const dimensions = vise.viseModuleDimensions(c, 6)
   assert.deepEqual(dimensions.xJoints, [50, 150])
   assert.deepEqual(dimensions.yJoints, [50, 150])
-  assert.doesNotThrow(() => viseParts(c))
+  assert.equal(viseParts(c)[0].holes.length, 9)
 })
 
 test('vise mounting coordinates match actual table skirt holes, including square and staggered phase', () => {
@@ -130,7 +143,7 @@ test('vise mounting coordinates match actual table skirt holes, including square
 })
 
 test('vise world joints are flush, centred and clear without intersections at every mating plane', () => {
-  for (const changes of [{}, { length: 200, width: 200 }, { thickness: 4, clearance: 0 }, { thickness: 6, clearance: 1 }, { length: 350, width: 350, height: 150 }]) {
+  for (const changes of [{}, { length: 150, width: 150 }, { length: 160, width: 160 }, { length: 200, width: 200 }, { thickness: 4, clearance: 0 }, { thickness: 6, clearance: 1 }, { length: 350, width: 350, height: 150 }]) {
     const c = { ...vise.viseModuleDefaults, ...changes }, dims = viseDimensions(c)
     const placements = worldParts(c), [top, mount, front, left, right] = placements
     const box = new THREE.Box3(); placements.forEach(p => box.union(p.box))
