@@ -20,6 +20,11 @@ export type ToolSelection = { id: string; project: ToolProject }
 export type ToolPlacement = { part: string; instance: number; origin: Vector3; axes: [Vector3, Vector3, Vector3] }
 
 export const toolLabels: Record<ToolId, string> = { extension: 'Клиновое расширение стола', compactExtension: 'Компактное расширение стола', square: 'Плоский сварочный угольник', cornerBracket: 'Внутренний угловой кронштейн', viseModule: 'Модуль крепления тисков' }
+export const setToolSelectionCopies = (selections: ToolSelection[], id: string, copies: number): ToolSelection[] => {
+  if (!Number.isFinite(copies)) return selections
+  const next = Math.min(10, Math.floor(copies))
+  return next < 1 ? selections.filter(row => row.id !== id) : selections.map(row => row.id === id ? { ...row, project: { ...row.project, copies: next } } : row)
+}
 export const defaultToolProject: ToolProject & { tool: 'extension' } = {
   version: 5, tool: 'extension', size: { ...extensionDefaults },
   sheet: { length: 3000, width: 1500, edgeGap: 10, partGap: 5 }, copies: 1,

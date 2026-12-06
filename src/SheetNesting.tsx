@@ -7,7 +7,7 @@ import { DrawingViewport } from './DrawingViewport'
 import { drawingFeatures } from './drawingInteraction'
 import { deleteServerNesting, downloadNesting, pauseServerNesting, readNestingJob, resumeServerNesting, startNestingJob } from './serverApi'
 import type { NestingJobStatusDto } from './apiContracts'
-import { toolLabels } from './tools/project'
+import { setToolSelectionCopies, toolLabels } from './tools/project'
 import { layoutSheetViews, nestingFitSummary, partCountLabel, sheetCountLabel } from './sheetView'
 
 type SheetSettings = { length: number; width: number; edgeGap: number; partGap: number; copies: number }
@@ -92,13 +92,13 @@ export function TableSheetNesting({ config, onChange, onNotice }: Props) {
     setRetry(value => value + 1)
   }
   const removeTool = (id: string) => change({ nestingTools: config.nestingTools.filter(item => item.id !== id) })
-  const quantity = (id: string, copies: number) => change({ nestingTools: config.nestingTools.map(item => item.id === id ? { ...item, project: { ...item.project, copies } } : item) })
+  const quantity = (id: string, copies: number) => change({ nestingTools: setToolSelectionCopies(config.nestingTools, id, copies) })
 
   const inspector = <>
     <header>{wide && <h3 id="nesting-title">Раскладка на листах</h3>}<span className="nesting-status">{statusLabel}</span></header>
     <p className="nesting-summary" data-multiple={complete && multipleSheets || undefined} role="status">{resultSummary}</p>
     {error && <p role="alert" className="nesting-error" data-error-code={error.code}>{error.message}</p>}
-    {config.nestingTools.length > 0 && <section className="nesting-tools"><h4>Инструменты в раскрое</h4><ul>{config.nestingTools.map(({ id, project }, index) => <li key={id}><div><strong>{toolLabels[project.tool]} № {index + 1}</strong><small>{display(project.size.length, config.units, 2)} × {display(project.size.width, config.units, 2)} {units}</small></div><NumberField label="Количество" value={project.copies} min={1} max={10} step={1} onValue={copies => quantity(id, copies)} /><button className="icon" aria-label={`Удалить ${toolLabels[project.tool]} № ${index + 1} из раскроя`} title="Удалить из раскроя" onClick={() => removeTool(id)}><Icon name="trash" size={16} /></button></li>)}</ul></section>}
+    {config.nestingTools.length > 0 && <section className="nesting-tools"><h4>Инструменты в раскрое</h4><ul>{config.nestingTools.map(({ id, project }, index) => <li key={id}><div><strong>{toolLabels[project.tool]} № {index + 1}</strong><small>{display(project.size.length, config.units, 2)} × {display(project.size.width, config.units, 2)} {units}</small></div><NumberField label="Количество" value={project.copies} min={0} max={10} step={1} onValue={copies => quantity(id, copies)} /><button className="icon" aria-label={`Удалить ${toolLabels[project.tool]} № ${index + 1} из раскроя`} title="Удалить из раскроя" onClick={() => removeTool(id)}><Icon name="trash" size={16} /></button></li>)}</ul></section>}
     <div className="nesting-export-actions">
       <button className="nesting-export" disabled={!complete || !job || !result} onClick={() => job && result && void downloadNesting(job.id, result.sheets.length === 1 ? 0 : undefined).catch(error => onNotice(error instanceof Error ? error.message : 'Не удалось скачать DXF листов'))}><Icon name="download" size={16} />{result?.sheets.length === 1 ? 'Скачать DXF листа' : 'Все DXF · ZIP'}</button>
     </div>

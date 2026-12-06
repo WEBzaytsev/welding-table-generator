@@ -14,7 +14,9 @@ export function NumberInput({ value, onValue, ...props }: Omit<React.InputHTMLAt
       const text = event.target.value
       setDraft(text); cancelTimer()
       const number = Number(event.target.value)
-      if (text !== '' && Number.isFinite(number) && number !== Number(value)) timer.current = window.setTimeout(() => { timer.current = undefined; onValue(number) }, 300)
+      const min = props.min === undefined ? -Infinity : Number(props.min)
+      const max = props.max === undefined ? Infinity : Number(props.max)
+      if (text !== '' && Number.isFinite(number) && number >= min && number <= max && number !== Number(value)) timer.current = window.setTimeout(() => { timer.current = undefined; onValue(number) }, 300)
     }}
     onBlur={event => {
       focused.current = false; cancelTimer()

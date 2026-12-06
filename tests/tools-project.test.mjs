@@ -44,6 +44,13 @@ test('explicit Tool reset restores current defaults, preserves sheet and keeps s
   assert.deepEqual(resetBracket.sheet, sheet)
 })
 
+test('setting a selected Tool quantity to zero removes it instead of persisting an invalid project', () => {
+  const first = { id: 'first', project: { ...project.defaultToolProject, copies: 2 } }
+  const second = { id: 'second', project: { ...project.defaultSquareProject, copies: 3 } }
+  assert.deepEqual(project.setToolSelectionCopies([first, second], 'first', 0), [second])
+  assert.equal(project.setToolSelectionCopies([first, second], 'second', 4)[1].project.copies, 4)
+})
+
 test('nested ZIP contains only sheet DXFs and rejects a tampered layout', async () => {
   const input = { ...project.defaultToolProject, sheet: { length: 3000, width: 1500, edgeGap: 10, partGap: 5 } }
   const table = { thickness: 8 }
