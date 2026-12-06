@@ -36,10 +36,11 @@ export const viseModuleDimensions = (config: ViseModuleConfig, thickness: number
   const { length, width, height, clearance, tipHeight } = config
   const wallInset = thickness + clearance / 2, bodyTop = height - wallInset
   const sideStart = wallInset, sideEnd = length - wallInset, tipBottom = height - tipHeight
+  const xJointInset = Math.max(length / 5, 50), yJointInset = Math.max(width / 5, 50)
   return {
     wallInset, bodyTop, sideStart, sideEnd, tipBottom,
     sideRadius: ((sideEnd - sideStart) ** 2 + tipBottom ** 2) / (2 * tipBottom),
-    xJoints: [length / 5, length * 4 / 5], yJoints: [width / 5, width * 4 / 5],
+    xJoints: [xJointInset, length - xJointInset], yJoints: [yJointInset, width - yJointInset],
     mountJoint: bodyTop / 2, frontJoint: (tipBottom + bodyTop) / 2,
     holeOrigin: config.holeInset, tabWidth: config.tabWidth, clearance, slotSetback: viseSlotSetback,
   }
