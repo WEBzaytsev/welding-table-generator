@@ -99,6 +99,23 @@ test('invalid browser projects stay blocked until an explicit canonical reset', 
   assert.equal(values.get('unrelated'), 'keep')
 })
 
+test('browser storage drops the known zero-quantity Tool residue without resetting the table', () => {
+  const project = saved()
+  project.nestingTools = [
+    { id: 'remove', project: { ...tools.defaultToolProject, copies: 0 } },
+    { id: 'keep', project: { ...tools.defaultSquareProject, copies: 2 } },
+  ]
+  const values = new Map([['tableGenParams', JSON.stringify(project)]])
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: { href: 'https://example.test/', search: '' } })
+  const loaded = app.loadedTable()
+  assert.equal(loaded.rejectedStorage, false)
+  assert.equal(loaded.autosaveBlocked, false)
+  assert.deepEqual(loaded.config.nestingTools, [project.nestingTools[1]])
+  assert.deepEqual(codec.parseTableProject(values.get('tableGenParams')).config.nestingTools, [project.nestingTools[1]])
+})
+
 test('retired tool revisions are rejected and current revisions preserve exact dimensions', () => {
   const old = { ...tools.defaultToolProject, version: 2, size: { length: 460, width: 230, height: 175 }, copies: 2 }
   const text = JSON.stringify(old)

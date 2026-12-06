@@ -26,7 +26,7 @@ import { PartsLayout } from './PartsLayout'
 import { useWorkspaceNavigation } from './viewNavigation'
 import { TableTools } from './tools/TableTools'
 import type { ToolProject } from './tools/project'
-import { clampNumeric, numericBounds, parseTableProject, tableProjectFromQuery, tableProjectQuery, type BooleanKey, type NumericKey } from './tableProject'
+import { clampNumeric, numericBounds, parseTableProject, recoverZeroQuantityToolSelections, tableProjectFromQuery, tableProjectQuery, type BooleanKey, type NumericKey } from './tableProject'
 import { previewTable } from './serverApi'
 import type { TablePreviewDto } from './apiContracts'
 
@@ -74,6 +74,13 @@ export const loadedTable = (): { config: Config; error: string; rejectedStorage:
   try {
     return { config: preserveView(parseTableProject(saved).config, config), error: '', rejectedStorage: false, autosaveBlocked: false }
   } catch {
+    try {
+      const recovered = recoverZeroQuantityToolSelections(saved)
+      if (recovered) {
+        replaceStoredTableProject(localStorage, recovered.config)
+        return { config: preserveView(recovered.config, config), error: '', rejectedStorage: false, autosaveBlocked: false }
+      }
+    } catch { /* preserve every other invalid project for explicit recovery */ }
     return { config, error: 'Сохранённый проект недействителен и не был перезаписан.', rejectedStorage: true, autosaveBlocked: true }
   }
 }

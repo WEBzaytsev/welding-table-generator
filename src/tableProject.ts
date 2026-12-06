@@ -118,6 +118,17 @@ export const parseTableProject = (text: string): TableProjectLoad => {
   return { kind: 'current', config }
 }
 
+export const recoverZeroQuantityToolSelections = (text: string): TableProjectLoad | undefined => {
+  let raw: unknown
+  try { raw = JSON.parse(text) } catch { return undefined }
+  if (!record(raw) || raw.schemaVersion !== tableProjectVersion || !Array.isArray(raw.nestingTools)) return undefined
+  const zeroRows = raw.nestingTools.filter(item => record(item) && record(item.project) && item.project.copies === 0)
+  if (!zeroRows.length) return undefined
+  const probe = raw.nestingTools.map(item => record(item) && record(item.project) && item.project.copies === 0 ? { ...item, project: { ...item.project, copies: 1 } } : item)
+  parseTableProject(JSON.stringify({ ...raw, nestingTools: probe }))
+  return parseTableProject(JSON.stringify({ ...raw, nestingTools: raw.nestingTools.filter(item => !zeroRows.includes(item)) }))
+}
+
 export const tableProjectQuery = (config: Config) => {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(projectConfig(config))) params.set(key, Array.isArray(value) ? JSON.stringify(value) : String(value))
