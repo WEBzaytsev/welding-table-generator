@@ -1,12 +1,20 @@
 export type SheetViewPosition = { index: number; x: number; y: number }
-export type SheetViewLayout = { bounds: { width: number; height: number }; gap: number; columns: number; positions: SheetViewPosition[] }
+export type SheetViewLabel = { fontSize: number; offset: number; band: number }
+export type SheetViewLayout = { bounds: { width: number; height: number }; gap: number; columns: number; positions: SheetViewPosition[]; label: SheetViewLabel }
 
 type SheetSize = { width: number; height: number }
 
+export const sheetViewLabel = (sheet: SheetSize): SheetViewLabel => {
+  const fontSize = Math.max(14, Math.min(sheet.width, sheet.height) * 0.035)
+  const offset = Math.max(10, fontSize * 0.5)
+  return { fontSize, offset, band: offset + fontSize * 1.2 }
+}
+
 export const layoutSheetViews = (count: number, sheet: SheetSize): SheetViewLayout => {
   const safeCount = Math.max(0, Math.floor(count))
-  const gap = Math.max(20, Math.min(sheet.width, sheet.height) * 0.08)
-  if (!safeCount) return { bounds: { ...sheet }, gap, columns: 1, positions: [] }
+  const label = sheetViewLabel(sheet)
+  const gap = Math.max(20, Math.min(sheet.width, sheet.height) * 0.08, label.band + label.offset)
+  if (!safeCount) return { bounds: { ...sheet }, gap, columns: 1, positions: [], label }
 
   const targetAspect = 1.5
   const columns = Math.max(1, Math.min(safeCount, Math.round(Math.sqrt(targetAspect * safeCount * sheet.height / sheet.width))))
@@ -19,11 +27,12 @@ export const layoutSheetViews = (count: number, sheet: SheetSize): SheetViewLayo
   return {
     bounds: {
       width: columns * sheet.width + (columns - 1) * gap,
-      height: rows * sheet.height + (rows - 1) * gap,
+      height: rows * sheet.height + (rows - 1) * gap + label.band,
     },
     gap,
     columns,
     positions,
+    label,
   }
 }
 
