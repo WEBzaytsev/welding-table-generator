@@ -48,8 +48,9 @@ const worldParts = config => {
 }
 
 test('compact reference has exactly three plates, one central spine, five windows, twenty top and four end holes', () => {
-  const c = compact.compactExtensionDefaults, parts = compactParts(c)
+  const c = compact.compactExtensionDefaults, parts = compactParts(c), dimensions = compactDimensions(c)
   assert.deepEqual([c.length, c.width, c.height, stockOf(c)], [500, 100, 100, 6])
+  assert.deepEqual([dimensions.tipHeight, dimensions.taperRun, dimensions.windowInset, dimensions.windowRadius, dimensions.tabWidth, dimensions.clearance], [50, 120, 16, 3, 20, .2])
   assert.deepEqual(parts.map(p => [p.name, p.count, p.holes.length]), [['compactTop', 1, 20], ['compactSpine', 1, 0], ['compactMount', 1, 4]])
   assert.equal(parts[1].contours.length, 6)
   assert.ok(parts[1].contours.slice(1).every(c => c.some(s => s.type === 'arc')))
@@ -62,41 +63,26 @@ test('compact reference has exactly three plates, one central spine, five window
   assert.equal(projectAssembly(project.defaultToolProject).length, 7, 'existing wedge is a separate retained product')
 })
 
-test('16/32 mm compact webs fit the deeper end without changing assembly joints or saved dimensions', () => {
-  assert.equal(compact.compactExtensionDefaults.windowInset, 16)
-  assert.equal(compact.compactExtensionDefaults.tipHeight, 50)
+test('compact profile keeps the strongest compatible window web and accepts 400 mm without manual tuning', () => {
   for (const thickness of [4, 6, 8]) {
-    const size = { ...compact.compactExtensionDefaults, thickness }
-    const previousSize = { ...size, windowInset: 8, tipHeight: 40 }
-    const parts = compactParts(size), previous = compactParts(previousSize)
-    assert.deepEqual([parts[0], parts[2]], [previous[0], previous[2]])
-    assert.deepEqual(parts[1].contours[0][0], previous[1].contours[0][0])
-    assert.deepEqual(parts[1].contours[0].slice(3), previous[1].contours[0].slice(3), 'top and mounting joints unchanged')
-    assert.deepEqual(parts[1].contours[0][1].to, { x: 500, y: 50 })
-    assert.deepEqual(parts[1].contours[0][2].from, { x: 500, y: 50 })
-    assert.deepEqual(compactAssembly(size), compactAssembly(previousSize))
+    const regular = { ...compact.compactExtensionDefaults, thickness }
+    const compact400 = { ...regular, length: 400 }
+    assert.equal(compactDimensions(regular).windowInset, 16)
+    assert.equal(compactDimensions(compact400).windowInset, 14)
+    const parts = compactParts(compact400)
     const windows = parts[1].contours.slice(1)
     assert.equal(windows.length, 5)
-    near(Math.min(...windows.map(cut => contours.nativeContourDistance(cut, parts[1].contours[0]))), 16)
-    near(Math.min(...windows.flatMap((cut, i) => windows.slice(i + 1).map(other => contours.nativeContourDistance(cut, other)))), 32)
-    windows.forEach((cut, i) => assert.ok(Math.abs(geometry.signedContourArea(cut)) < Math.abs(geometry.signedContourArea(previous[1].contours[i + 1]))))
-    for (const rawSize of [size, previousSize, { ...previousSize, windowInset: 12 }]) {
-      const { thickness: _stock, ...savedSize } = rawSize
-      const saved = { ...project.defaultCompactExtensionProject, size: savedSize }
-      assert.deepEqual(project.parseToolProject(project.projectJson(saved)), saved)
-    }
+    near(Math.min(...windows.map(cut => contours.nativeContourDistance(cut, parts[1].contours[0]))), 14)
+    near(Math.min(...windows.flatMap((cut, i) => windows.slice(i + 1).map(other => contours.nativeContourDistance(cut, other)))), 28)
   }
 })
 
-test('compact size matrix preserves saved profiles and rejects combinations where window fillets cannot fit', () => {
-  let checked = 0, rejected = 0
-  for (const profile of [{ windowInset: 8, tipHeight: 40 }, { windowInset: 12, tipHeight: 40 }, { windowInset: 16, tipHeight: 50 }]) for (const length of [350, 500, 800]) for (const width of [100, 200]) for (const height of [100, 150, 200]) for (const thickness of [4, 6, 8]) {
-    const c = { ...compact.compactExtensionDefaults, ...profile, length, width, height, thickness }
-    if (length === 350 && (profile.windowInset === 12 || profile.windowInset === 16 && height === 200)) {
-      assert.throws(() => compactParts(c), error => error?.code === 'cut-clearance')
-      rejected++
-      continue
-    }
+test('compact size matrix automatically derives valid windows across supported body and stock dimensions', () => {
+  let checked = 0
+  for (const length of Array.from({ length: 10 }, (_, index) => 350 + index * 50)) for (const width of [100, 200]) for (const height of Array.from({ length: 13 }, (_, index) => 80 + index * 10)) for (const thickness of [4, 6, 8]) {
+    const c = { ...compact.compactExtensionDefaults, length, width, height, thickness }
+    const dimensions = compactDimensions(c)
+    assert.ok(dimensions.windowInset >= 13 && dimensions.windowInset <= 16)
     const parts = compactParts(c)
     for (const part of parts) {
       for (const contour of part.contours) {
@@ -117,17 +103,16 @@ test('compact size matrix preserves saved profiles and rejects combinations wher
       }
     }
     const windows = parts[1].contours.slice(1)
-    for (const cut of windows) assert.ok(contours.nativeContourDistance(parts[1].contours[0], cut) >= c.windowInset - 1e-5)
-    windows.forEach((cut, i) => windows.slice(i + 1).forEach(other => assert.ok(contours.nativeContourDistance(cut, other) >= c.windowInset * 2 - 1e-5)))
+    for (const cut of windows) assert.ok(contours.nativeContourDistance(parts[1].contours[0], cut) >= dimensions.windowInset - 1e-5)
+    windows.forEach((cut, i) => windows.slice(i + 1).forEach(other => assert.ok(contours.nativeContourDistance(cut, other) >= dimensions.windowInset * 2 - 1e-5)))
     assert.equal(Math.max(...parts[2].holes.map(h => h.y)), height - 25)
     checked++
   }
-  assert.equal(checked, 54 + 36 + 48)
-  assert.equal(rejected, 18 + 6)
+  assert.equal(checked, 780)
 })
 
 test('compact joints share world-space centres, flush faces and actual clearance without plate clashes', () => {
-  for (const changes of [{}, { thickness: 9, clearance: 0 }, { thickness: 4, clearance: 1 }, { length: 800, width: 200, height: 150, thickness: 8 }]) {
+  for (const changes of [{}, { thickness: 9 }, { thickness: 4 }, { length: 400 }, { length: 800, width: 200, height: 150, thickness: 8 }]) {
     const c = { ...compact.compactExtensionDefaults, ...changes }, dims = compactDimensions(c)
     const placements = worldParts(c), [top, spine, mount] = placements
     const assembly = new THREE.Box3()
@@ -147,8 +132,8 @@ test('compact joints share world-space centres, flush faces and actual clearance
       assert.ok(mount.solidAt(point) && !top.solidAt(point))
     }
     const slot = contours.nativeContourBounds(top.part.contours[1])
-    near(slot.maxX - slot.minX, c.tabWidth + c.clearance)
-    near(slot.maxY - slot.minY, stockOf(c) + c.clearance)
+    near(slot.maxX - slot.minX, dims.tabWidth + dims.clearance)
+    near(slot.maxY - slot.minY, stockOf(c) + dims.clearance)
     for (let x = .37; x < c.length; x += 1.7) {
       const point = [x, c.width / 2, c.height - stockOf(c) / 2]
       assert.equal(top.solidAt(point) && spine.solidAt(point), false, 'top/spine collision')
@@ -198,14 +183,31 @@ test('compact codec and native archives preserve exact settings, every instance,
     assert.equal(parsed.entities.filter(e => e.type === 'CIRCLE').length, sheet.placements.reduce((n, p) => n + p.part.holes.length, 0))
   }
   assert.equal(validProjectLayout(p, { ...result, placements: result.placements.slice(1) }, projectKey(p)), false)
-  assert.throws(() => exporter.toolArchive({ ...p, size: { ...p.size, windowRadius: 2 } }, result, projectKey(p), { thickness: stockOf(p.size) }), error => error.code === 'invalid-layout')
+  assert.throws(() => exporter.toolArchive({ ...p, size: { ...p.size, length: 400 } }, result, projectKey(p), { thickness: stockOf(p.size) }), error => error.code === 'invalid-layout')
 })
 
 test('invalid compact dimensions and crossed hole corridors fail explicitly instead of omitting geometry', () => {
-  for (const changes of [{ thickness: 10 }, { width: 150 }, { height: NaN }, { tipHeight: 100 }, { tipHeight: 40 }, { tipHeight: 45, thickness: 8 }, { windowInset: 17 }, { taperRun: 250 }, { holeDiameter: 28 }]) {
+  for (const changes of [{ thickness: 10 }, { width: 150 }, { height: NaN }, { holeDiameter: 28 }]) {
     assert.throws(() => compactParts({ ...compact.compactExtensionDefaults, ...changes }), error => error instanceof geometry.FabricationError)
   }
   for (const changes of [{ version: 1 }, { size: { ...compact.compactExtensionDefaults, unknown: 1 } }]) {
     assert.throws(() => project.parseToolProject(project.projectJson({ ...project.defaultCompactExtensionProject, ...changes })))
   }
+})
+
+test('version 2 compact projects migrate body and grid settings without retired construction controls', () => {
+  const current = { ...project.defaultCompactExtensionProject, copies: 3, size: { ...project.defaultCompactExtensionProject.size, length: 400 } }
+  const legacy = {
+    ...current,
+    version: 2,
+    size: { ...current.size, tipHeight: 45, taperRun: 180, windowInset: 9, windowRadius: 5, tabWidth: 24, clearance: .6 },
+  }
+  const migrated = project.parseToolProject(JSON.stringify(legacy))
+  assert.deepEqual(migrated, current)
+  assert.deepEqual(Object.keys(migrated.size).sort(), ['height', 'holeDiameter', 'holeInset', 'holePitch', 'length', 'width'])
+  assert.deepEqual(project.parseToolSelections([{ id: 'legacy-compact', project: legacy }]), [{ id: 'legacy-compact', project: current }])
+  const incomplete = structuredClone(legacy); delete incomplete.size.windowRadius
+  assert.throws(() => project.parseToolProject(JSON.stringify(incomplete)), error => error.code === 'invalid-field')
+  const corrupt = structuredClone(legacy); corrupt.size.windowRadius = '3'
+  assert.throws(() => project.parseToolProject(JSON.stringify(corrupt)), error => error.code === 'invalid-field')
 })

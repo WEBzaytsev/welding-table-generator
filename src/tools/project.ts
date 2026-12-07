@@ -14,7 +14,7 @@ export type ToolId = typeof toolIds[number]
 export const isToolId = (value: unknown): value is ToolId => toolIds.some(id => id === value)
 export type ToolSheet = { length: number; width: number; edgeGap: number; partGap: number }
 type ProjectBase = { sheet: ToolSheet; copies: number }
-export type ToolProject = ProjectBase & ({ version: 5; tool: 'extension'; size: ExtensionConfig } | { version: 2; tool: 'compactExtension'; size: CompactExtensionConfig } | { version: 4; tool: 'square'; size: SquareConfig } | { version: 6; tool: 'cornerBracket'; size: CornerBracketConfig } | { version: 3; tool: 'viseModule'; size: ViseModuleConfig })
+export type ToolProject = ProjectBase & ({ version: 5; tool: 'extension'; size: ExtensionConfig } | { version: 3; tool: 'compactExtension'; size: CompactExtensionConfig } | { version: 4; tool: 'square'; size: SquareConfig } | { version: 6; tool: 'cornerBracket'; size: CornerBracketConfig } | { version: 3; tool: 'viseModule'; size: ViseModuleConfig })
 type Vector3 = [number, number, number]
 export type ToolSelection = { id: string; project: ToolProject }
 export type ToolPlacement = { part: string; instance: number; origin: Vector3; axes: [Vector3, Vector3, Vector3] }
@@ -38,7 +38,7 @@ export const defaultCornerBracketProject: ToolProject & { tool: 'cornerBracket' 
   sheet: { ...defaultToolProject.sheet }, copies: 1,
 }
 export const defaultCompactExtensionProject: ToolProject & { tool: 'compactExtension' } = {
-  version: 2, tool: 'compactExtension', size: { ...compactExtensionDefaults },
+  version: 3, tool: 'compactExtension', size: { ...compactExtensionDefaults },
   sheet: { ...defaultToolProject.sheet }, copies: 1,
 }
 export const defaultViseModuleProject: ToolProject & { tool: 'viseModule' } = {
@@ -63,18 +63,23 @@ export const parseToolProject = (text: string): ToolProject => {
   try { raw = JSON.parse(text) } catch { throw new ToolProjectError('invalid-json', 'Некорректный JSON проекта') }
   const root = object(raw)
   if (!root || !exactKeys(root, ['version', 'tool', 'size', 'sheet', 'copies'])) throw new ToolProjectError('invalid-field', 'В проекте есть неизвестные поля или отсутствуют обязательные')
-  if (!isToolId(root.tool) || root.version !== toolDefaults[root.tool].version) throw new ToolProjectError('unsupported-version', 'Версия проекта или тип оснастки не поддерживается')
+  if (!isToolId(root.tool)) throw new ToolProjectError('unsupported-version', 'Версия проекта или тип оснастки не поддерживается')
+  const legacyCompactExtension = root.tool === 'compactExtension' && root.version === 2
+  if (root.version !== toolDefaults[root.tool].version && !legacyCompactExtension) throw new ToolProjectError('unsupported-version', 'Версия проекта или тип оснастки не поддерживается')
   const size = object(root.size), sheet = object(root.sheet)
-  const sizeKeys = Object.keys(toolDefaults[root.tool].size)
+  const sizeKeys = legacyCompactExtension
+    ? [...Object.keys(compactExtensionDefaults), 'tipHeight', 'taperRun', 'windowInset', 'windowRadius', 'tabWidth', 'clearance']
+    : Object.keys(toolDefaults[root.tool].size)
   if (!size || !exactKeys(size, sizeKeys) || !sheet || !exactKeys(sheet, ['length', 'width', 'edgeGap', 'partGap'])) throw new ToolProjectError('invalid-field', 'Размеры проекта заданы некорректно')
   const base: ProjectBase = {
     sheet: { length: number(sheet.length), width: number(sheet.width), edgeGap: number(sheet.edgeGap), partGap: number(sheet.partGap) }, copies: number(root.copies),
   }
   if (!finite(base.sheet.length, 100, 6000) || !finite(base.sheet.width, 100, 6000) || !finite(base.sheet.edgeGap, 0, 100) || !finite(base.sheet.partGap, 0, 100) || !Number.isInteger(base.copies) || base.copies < 1 || base.copies > 10) throw new ToolProjectError('invalid-field', 'Размер листа или количество копий выходит за поддерживаемые пределы')
   const common = { length: number(size.length), width: number(size.width) }
+  if (legacyCompactExtension) for (const key of ['tipHeight', 'taperRun', 'windowInset', 'windowRadius', 'tabWidth', 'clearance']) number(size[key])
   switch (root.tool) {
     case 'extension': return { ...base, version: 5, tool: 'extension', size: { ...common, height: number(size.height) } }
-    case 'compactExtension': return { ...base, version: 2, tool: 'compactExtension', size: { ...common, height: number(size.height), holeDiameter: number(size.holeDiameter), holePitch: number(size.holePitch), holeInset: number(size.holeInset), tipHeight: number(size.tipHeight), taperRun: number(size.taperRun), windowInset: number(size.windowInset), windowRadius: number(size.windowRadius), tabWidth: number(size.tabWidth), clearance: number(size.clearance) } }
+    case 'compactExtension': return { ...base, version: 3, tool: 'compactExtension', size: { ...common, height: number(size.height), holeDiameter: number(size.holeDiameter), holePitch: number(size.holePitch), holeInset: number(size.holeInset) } }
     case 'viseModule': return { ...base, version: 3, tool: 'viseModule', size: { ...common, height: number(size.height), holeDiameter: number(size.holeDiameter), holePitch: number(size.holePitch), holeInset: number(size.holeInset), grid: grid(size.grid), slotWidth: number(size.slotWidth), slotInnerRadius: number(size.slotInnerRadius), tipHeight: number(size.tipHeight), tabWidth: number(size.tabWidth), clearance: number(size.clearance) } }
     case 'square': return { ...base, version: 4, tool: 'square', size: { ...common, armWidth: number(size.armWidth), holeDiameter: number(size.holeDiameter), endOffset: number(size.endOffset) } }
     case 'cornerBracket': return { ...base, version: 6, tool: 'cornerBracket', size: { ...common, height: number(size.height), holeDiameter: number(size.holeDiameter), holePitch: number(size.holePitch), slotLength: number(size.slotLength), cornerCut: number(size.cornerCut), tipWidth: number(size.tipWidth), tabWidth: number(size.tabWidth), clearance: number(size.clearance) } }

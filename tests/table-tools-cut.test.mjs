@@ -64,7 +64,7 @@ test('current table schema round-trips stock-free selected tools and rejects ret
 test('every Tool, including the reference bracket, uses the current table stock', () => {
   const source = selection('compact', 'compactExtension', { copies: 2 })
   const original = structuredClone(source)
-  for (const thickness of [4, 6, 8]) {
+  for (const thickness of [4, 6, 8, 9]) {
     const unresolved = table({ thickness, nestingTools: [source] })
     const imported = codec.parseTableProject(JSON.stringify(model.projectConfig(unresolved)))
     assert.equal(imported.kind, 'current')
@@ -97,7 +97,7 @@ test('every Tool, including the reference bracket, uses the current table stock'
     assert.equal(resolved.tool, id)
     assert.ok(tools.projectModelParts(resolved, table({ thickness: 4 })).every(part => part.thickness === 4))
   }
-  for (const thickness of [3, 9, 10]) {
+  for (const thickness of [3, 10]) {
     assert.throws(() => tools.toolSelectionsAtTable([source], table({ thickness })))
     assert.deepEqual(source, original, 'failed stock changes preserve dimensions, quantity and original stock')
   }
