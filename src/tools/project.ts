@@ -14,7 +14,7 @@ export type ToolId = typeof toolIds[number]
 export const isToolId = (value: unknown): value is ToolId => toolIds.some(id => id === value)
 export type ToolSheet = { length: number; width: number; edgeGap: number; partGap: number }
 type ProjectBase = { sheet: ToolSheet; copies: number }
-export type ToolProject = ProjectBase & ({ version: 5; tool: 'extension'; size: ExtensionConfig } | { version: 3; tool: 'compactExtension'; size: CompactExtensionConfig } | { version: 4; tool: 'square'; size: SquareConfig } | { version: 6; tool: 'cornerBracket'; size: CornerBracketConfig } | { version: 3; tool: 'viseModule'; size: ViseModuleConfig })
+export type ToolProject = ProjectBase & ({ version: 6; tool: 'extension'; size: ExtensionConfig } | { version: 3; tool: 'compactExtension'; size: CompactExtensionConfig } | { version: 4; tool: 'square'; size: SquareConfig } | { version: 6; tool: 'cornerBracket'; size: CornerBracketConfig } | { version: 3; tool: 'viseModule'; size: ViseModuleConfig })
 type Vector3 = [number, number, number]
 export type ToolSelection = { id: string; project: ToolProject }
 export type ToolPlacement = { part: string; instance: number; origin: Vector3; axes: [Vector3, Vector3, Vector3] }
@@ -26,7 +26,7 @@ export const setToolSelectionCopies = (selections: ToolSelection[], id: string, 
   return next < 1 ? selections.filter(row => row.id !== id) : selections.map(row => row.id === id ? { ...row, project: { ...row.project, copies: next } } : row)
 }
 export const defaultToolProject: ToolProject & { tool: 'extension' } = {
-  version: 5, tool: 'extension', size: { ...extensionDefaults },
+  version: 6, tool: 'extension', size: { ...extensionDefaults },
   sheet: { length: 3000, width: 1500, edgeGap: 10, partGap: 5 }, copies: 1,
 }
 export const defaultSquareProject: ToolProject & { tool: 'square' } = {
@@ -78,7 +78,7 @@ export const parseToolProject = (text: string): ToolProject => {
   const common = { length: number(size.length), width: number(size.width) }
   if (legacyCompactExtension) for (const key of ['tipHeight', 'taperRun', 'windowInset', 'windowRadius', 'tabWidth', 'clearance']) number(size[key])
   switch (root.tool) {
-    case 'extension': return { ...base, version: 5, tool: 'extension', size: { ...common, height: number(size.height) } }
+    case 'extension': return { ...base, version: 6, tool: 'extension', size: { ...common, height: number(size.height) } }
     case 'compactExtension': return { ...base, version: 3, tool: 'compactExtension', size: { ...common, height: number(size.height), holeDiameter: number(size.holeDiameter), holePitch: number(size.holePitch), holeInset: number(size.holeInset) } }
     case 'viseModule': return { ...base, version: 3, tool: 'viseModule', size: { ...common, height: number(size.height), holeDiameter: number(size.holeDiameter), holePitch: number(size.holePitch), holeInset: number(size.holeInset), grid: grid(size.grid), slotWidth: number(size.slotWidth), slotInnerRadius: number(size.slotInnerRadius), tipHeight: number(size.tipHeight), tabWidth: number(size.tabWidth), clearance: number(size.clearance) } }
     case 'square': return { ...base, version: 4, tool: 'square', size: { ...common, armWidth: number(size.armWidth), holeDiameter: number(size.holeDiameter), endOffset: number(size.endOffset) } }

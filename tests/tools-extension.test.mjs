@@ -8,7 +8,7 @@ const server = await createServer({ appType: 'custom', logLevel: 'silent', serve
 const { extensionParts, extensionDefaults, extensionDimensions, extensionAssembly } = await server.ssrLoadModule('/src/tools/extension.ts')
 const { defaultToolProject, projectParts, projectAssembly } = await server.ssrLoadModule('/src/tools/project.ts')
 const { toolGroup } = await server.ssrLoadModule('/src/tools/ToolAssembly3d.tsx')
-const { contourPoints } = await server.ssrLoadModule('/src/geometry.ts')
+const { contourPoints, pointInContour } = await server.ssrLoadModule('/src/geometry.ts')
 const { nativeContourBounds, nativeContourDistance, nativePointContourDistance } = await server.ssrLoadModule('/src/contourGeometry.ts')
 const { nativeDxfForPart } = await server.ssrLoadModule('/src/dxf.ts')
 await server.close()
@@ -52,6 +52,20 @@ test('reference topology: horizontal perforated top, taper, large windows, open 
   assert.throws(() => extensionPartsWithStock({ ...extensionDefaults, thickness: NaN }))
   assert.throws(() => extensionPartsWithStock({ ...extensionDefaults, width: 199 }))
   assert.throws(() => extensionPartsWithStock({ ...extensionDefaults, height: 301 }))
+})
+
+test('mounting arc rotates a D16/50 module around the centre pivot', () => {
+  const mount = extensionPartsWithStock().find(part => part.name === 'nearEnd')
+  const pivot = mount.holes.find(hole => hole.id === 'mount-pivot')
+  const arc = mount.contours.at(-1)
+  assert.deepEqual([pivot.x, pivot.y, pivot.d], [100, 100, 16])
+  assert.deepEqual(arc.filter(segment => segment.type === 'arc' && segment.center.x === pivot.x && segment.center.y === pivot.y).map(segment => segment.radius), [58, 42])
+  for (const degrees of [201, 220, 270, 320, 339]) {
+    const radians = degrees * Math.PI / 180
+    const pin = { x: pivot.x + 50 * Math.cos(radians), y: pivot.y + 50 * Math.sin(radians) }
+    assert.ok(pointInContour(pin, arc), `D16 pin at ${degrees}° must stay inside the radial slot`)
+    assert.ok(nativePointContourDistance(pin, arc) >= 8 - 1e-6, `D16 pin at ${degrees}° must retain its full radius`)
+  }
 })
 
 test('96 supported size combinations keep closed noncrossing contours and holes in real material', () => {
@@ -146,7 +160,7 @@ test('actual extruded 3D meshes leave mounting slots, holes, access windows and 
   assert.ok(hits('longSide', [30, -10, 190], [0, 1, 0]) > 0)
   assert.equal(hits('longSide', [150, -10, 179], [0, 1, 0]), 0, 'tie mortise is cut through')
   assert.ok(hits('crossRib', [150, -10, 179], [0, 1, 0]) > 0, 'tie tab occupies that mortise')
-  for (const [y, z] of [[26, 50], [174, 150], [100, 84], [100, 42]]) assert.equal(hits('nearEnd', [-10, y, z], [1, 0, 0]), 0)
+  for (const [y, z] of [[26, 50], [174, 150], [100, 100], [100, 50]]) assert.equal(hits('nearEnd', [-10, y, z], [1, 0, 0]), 0)
   assert.equal(hits('top', [150, 100, 210], [0, 0, -1]), 0)
   assert.ok(hits('crossRib', [150, 100, 210], [0, 0, -1]) > 0)
   const bounds = new THREE.Box3().setFromObject(group)

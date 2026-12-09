@@ -112,10 +112,10 @@ export const extensionParts = (config: ExtensionConfig, thickness: number): Exte
     ])
   }
   const inset = thickness + 20
-  const pivot = { id: 'mount-pivot', x: width / 2, y: height * .42, d: diameter, kind: 'mount' as const }
+  const pivot = { id: 'mount-pivot', x: width / 2, y: height / 2, d: diameter, kind: 'mount' as const }
   const mountingCuts = [
     ...[inset, width - inset].flatMap(x => [height * .25, height * .75].map(y => verticalSlot(x, y, height * .2))),
-    radialSlot(pivot, Math.min(width / 2 - inset - 32, height * .25)),
+    radialSlot(pivot, pitch),
   ]
   const ribLeft = thickness + clearance / 2, ribRight = width - ribLeft
   const rib = jointOutline([point(ribLeft, 0), point(ribRight, 0), point(ribRight, ribDepth), point(ribLeft, ribDepth)], [

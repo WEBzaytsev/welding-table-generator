@@ -12,7 +12,7 @@ Seven flat pieces are cut from one thickness:
 
 - One perforated working top, horizontal at `Z = height`.
 - Two tapered sides, with a rounded triangular access opening, perforations, top tabs, end notches and two cross-tie mortises.
-- One high mounting end with four rounded straight slots, a rounded radial slot, a pivot hole and remaining grid holes.
+- One high mounting end with four rounded straight slots, a centred pivot hole, a 50 mm-radius rounded slot and remaining grid holes.
 - One shallow free end with a row of holes.
 - Two identical narrow cross ties beneath the top, with locating tabs at the top and both ends. They do not close the interior with full-depth diaphragms.
 
@@ -29,7 +29,7 @@ The following are design choices and must be checked before manufacture:
 - Cross ties: 30 mm body depth. Their two stations are derived near one-third and two-thirds of the length and snapped between nominal hole columns.
 - Top and end locating tabs: 20 mm long. Cross-tie side tabs: 18 mm high. Matching notches/mortises add **0.2 mm total clearance**, or 0.1 mm per side on centred dimensions. This is nominal CAD clearance, not machine kerf compensation.
 - The top grid starts 25 mm from X=0/Y=0; every side/end grid starts 25 mm below the assembled working surface, independent of thickness. Non-pitch remainders stay at the far edges. Stock must satisfy `thickness + 8 mm hole radius + 8 mm web ≤ 25 mm`, so more than 9 mm is rejected, never compensated by moving the upper row. Holes conflicting with a window, slot or outer edge are omitted rather than drawn as islands in a void; losing an entire first side row rejects the design.
-- Mounting-slot origins, travel, radial-slot centre/radius and pivot position are proposed. Ø16 width alone does not establish compatibility with the host table or locking hardware.
+- The centred Ø16 pivot and the Ø16 radial slot form one rotating interface for a module with two pins 50 mm apart. The slot centreline radius equals the D16 grid pitch; its 200–340° sweep permits continuous rotation through ±70° from the downward zero position. The four straight-slot positions remain proposed. Nominal Ø16 geometry still requires process allowance and locking hardware with the correct fit and grip.
 
 For assembly, locate both sides around the high and low ends and the two ties, seat the top over their tabs, verify square/flat alignment, then tack and weld using an independently chosen sequence. First prove the fit and welding access with a material/kerf sample. No bolts, clamps, weld beads or load rating are invented by the generator.
 
@@ -37,7 +37,7 @@ For assembly, locate both sides around the high and low ends and the two ties, s
 
 The Tools selector contains the extension and a [flat welding square](tools-square.md). Their geometry and saved projects remain separate from the table, while the sidebar, fields, units/theme, estimates, project/export controls, interactive 2D, Three.js viewer and sheet-nesting workspace are the same components the table generator uses. Sheet layout uses one shared worker with progressive results, pause/resume and the application's contour-aware automatic orientation search. It produces a validated result under a search budget, not a proven global optimum. Stale, incomplete or invalid layouts cannot be exported.
 
-Extension JSON uses the current `version: 5, tool: "extension"` contract. The strict parser rejects every other version and unknown field; there is no geometry review, migration or backup path for retired projects. Share links use the `toolProject` query parameter.
+Extension JSON uses the current `version: 6, tool: "extension"` contract. The strict parser rejects every other version and unknown field; there is no geometry review, migration or backup path for retired projects. Share links use the `toolProject` query parameter.
 
 - One native DXF per unique blank, with quantity in its filename.
 - One native DXF per nested sheet.
