@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type InputHTMLAttributes }
 import { Icon, type IconName } from './Icon'
 import { NumberInput } from './NumberInput'
 import type { Config } from './model'
-import { workspaceUrl, type ViewMode } from './viewNavigation'
+import { viewDestination, workspaceUrl, type ViewMode } from './viewNavigation'
 
 export type { ViewMode } from './viewNavigation'
 export type VisualSettings = Pick<Config, 'exploded' | 'showDimensions' | 'renderHoles' | 'highlighting'>
@@ -104,7 +104,7 @@ export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, o
       <div className="brand"><svg className="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="3" />{[7, 14, 21].flatMap(x => [7, 14, 21].map(y => <circle key={`${x}:${y}`} cx={x} cy={y} r="1.5" />))}</svg><h1>Сварочный стол<span>Генератор</span></h1></div>
       <nav className="workspace-navigation" aria-label="Разделы продукта">{(['table', 'tools'] as const).map(value => <a key={value} href={workspaceUrl(new URL(location.href), { workspace: value, view: value === 'tools' && view === 'sheet' ? '2d' : view }).toString()} aria-current={workspace === value ? 'page' : undefined} onClick={event => { if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return; event.preventDefault(); onWorkspace(value) }}>{value === 'table' ? 'Стол' : 'Инструменты'}</a>)}</nav>
       <div className="mode-navigation">
-        <nav className="view-navigation" aria-label="Виды">{([{ id: '2d', label: '2D', icon: 'frame' }, { id: '3d', label: '3D', icon: 'box' }, ...workspace === 'table' ? [{ id: 'sheet' as const, label: 'Раскрой', icon: 'layers' as const }] : []] as const).map(mode => <a key={mode.id} href={workspaceUrl(new URL(location.href), { workspace, view: mode.id }).toString()} aria-label={mode.label} aria-current={view === mode.id ? 'page' : undefined} onClick={event => { if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return; event.preventDefault(); onView(mode.id) }}><Icon name={mode.icon} /><span>{mode.label}</span></a>)}</nav>
+        <nav className="view-navigation" aria-label="Виды">{([{ id: '2d', label: '2D', icon: 'frame' }, { id: '3d', label: '3D', icon: 'box' }, { id: 'sheet' as const, label: 'Раскрой', icon: 'layers' as const }] as const).map(mode => <a key={mode.id} href={workspaceUrl(new URL(location.href), viewDestination(workspace, mode.id)).toString()} aria-label={mode.label} aria-current={view === mode.id ? 'page' : undefined} onClick={event => { if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return; event.preventDefault(); onView(mode.id) }}><Icon name={mode.icon} /><span>{mode.label}</span></a>)}</nav>
         <button className="settings-toggle" title="Параметры" aria-controls={docked ? 'settings-panel' : 'parameters-dialog'} aria-expanded={docked ? parametersVisible : parametersDialog} onClick={() => docked ? setParametersVisible(value => !value) : setParametersDialog(true)}><Icon name="settings" /><span>Параметры</span></button>
       </div>
       <div className="header-preferences"><Preferences {...preferences} /></div>

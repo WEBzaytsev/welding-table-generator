@@ -25,6 +25,8 @@ test('workspace URLs preserve shared data and expose view destinations', () => {
   assert.equal(tableUrl.searchParams.get('toolProject'), 'original')
   assert.equal(tableUrl.searchParams.get('length'), '1450')
   assert.deepEqual(navigation.readWorkspaceRoute(tableUrl), { workspace: 'table', view: 'sheet' })
+  assert.deepEqual(navigation.viewDestination('tools', 'sheet'), { workspace: 'table', view: 'sheet' })
+  assert.deepEqual(navigation.viewDestination('tools', '3d'), { workspace: 'tools', view: '3d' })
   assert.deepEqual(navigation.readWorkspaceRoute(new URL('https://example.test/?view=wrong'), { table: '3d' }), { workspace: 'table', view: '2d' })
 })
 

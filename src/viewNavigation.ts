@@ -22,6 +22,11 @@ export function workspaceUrl(url: URL, route: WorkspaceRoute): URL {
   return next
 }
 
+export const viewDestination = (workspace: Workspace, view: ViewMode): WorkspaceRoute => ({
+  workspace: view === 'sheet' ? 'table' : workspace,
+  view,
+})
+
 export function useWorkspaceNavigation() {
   const [route, setRoute] = useState(() => readWorkspaceRoute(new URL(location.href)))
   const current = useRef(route)
