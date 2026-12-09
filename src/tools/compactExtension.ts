@@ -98,7 +98,7 @@ const assertConfig = (config: CompactExtensionConfig, thickness: number) => {
 }
 
 /** Three cut plates observed across the references; exact window and joint dimensions are proposed. */
-export const compactExtensionParts = (config: CompactExtensionConfig, thickness: number): Part[] => {
+export const compactExtensionParts = (config: CompactExtensionConfig, thickness: number, gridPattern: 'square' | 'staggered' = 'square'): Part[] => {
   assertConfig(config, thickness)
   const { length, width, height, holeDiameter, holePitch, holeInset } = config
   const { dimensions, windows } = generatedGeometry(config, thickness)
@@ -113,7 +113,7 @@ export const compactExtensionParts = (config: CompactExtensionConfig, thickness:
     [], [], joints(mountTopJoints.map(y => width - y), tabWidth, thickness), [],
   ])
 
-  const grid = (span: number, depth: number): Hole[] => fixtureGridPoints(span, depth, { pitch: holePitch, margin: holeInset, grid: 'square' })
+  const grid = (span: number, depth: number): Hole[] => fixtureGridPoints(span, depth, { pitch: holePitch, margin: holeInset, grid: gridPattern })
     .map(({ x, y }) => ({ id: `grid:${x}:${y}`, x, y, d: holeDiameter, kind: 'grid' }))
   const topHoles = grid(length, width)
   const mountHoles = grid(width, height).map(hole => ({ ...hole, y: height - hole.y }))

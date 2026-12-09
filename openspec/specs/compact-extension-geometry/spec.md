@@ -7,11 +7,11 @@ Defines compact table-extension geometry that users control through functional d
 ## Requirements
 
 ### Requirement: Functional compact-extension controls
-The system SHALL expose compact-extension body dimensions and fixture-grid settings without exposing internal rib, window or joint-construction parameters.
+The system SHALL expose compact-extension body dimensions and use the shared table tooling system without exposing internal rib, window or joint-construction parameters.
 
 #### Scenario: Configure a compact extension
 - **WHEN** a user opens the compact-extension parameters
-- **THEN** the interface shows length, width, height and fixture-grid settings
+- **THEN** the interface shows length, width, height and the shared tooling-system editor
 - **AND** it does not show free-end depth, taper length, window inset, window radius, joint width or joint clearance
 
 ### Requirement: Automatic internal geometry

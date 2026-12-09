@@ -44,6 +44,23 @@ test('explicit Tool reset restores current defaults, preserves sheet and keeps s
   assert.deepEqual(resetBracket.sheet, sheet)
 })
 
+test('every Tool resolves the current table tooling system and keys geometry changes by it', () => {
+  const table = { length: 1450, width: 1150, height: 150, thickness: 4, holeDiameter: 12, pitch: 40, margin: 20, grid: 'staggered' }
+  const resolved = Object.fromEntries(project.toolIds.map(id => [id, project.projectAtTable(project.toolDefaults[id], table)]))
+  assert.deepEqual(resolved.compactExtension.size, { ...project.defaultCompactExtensionProject.size, holeDiameter: 12, holePitch: 40, holeInset: 20 })
+  assert.deepEqual(resolved.viseModule.size, { ...project.defaultViseModuleProject.size, holeDiameter: 12, holePitch: 40, holeInset: 20, grid: 'staggered' })
+  assert.equal(resolved.square.size.holeDiameter, 12)
+  assert.deepEqual([resolved.cornerBracket.size.holeDiameter, resolved.cornerBracket.size.holePitch], [12, 40])
+
+  const nearEnd = project.projectModelParts(resolved.extension, table).find(part => part.name === 'nearEnd')
+  const pivot = nearEnd.holes.find(hole => hole.id === 'mount-pivot')
+  const radial = nearEnd.contours.find(contour => contour.length === 4 && contour.every(segment => segment.type === 'arc') && contour.some(segment => segment.center.id === 'mount-pivot'))
+  assert.deepEqual([pivot.x, pivot.y, pivot.d], [100, 100, 12])
+  assert.deepEqual(radial.filter(segment => segment.center.id === 'mount-pivot').map(segment => segment.radius).sort((a, b) => a - b), [34, 46])
+  assert.ok(nearEnd.holes.filter(hole => hole.kind === 'grid').every(hole => hole.d === 12))
+  assert.notEqual(project.projectKey(resolved.extension, table), project.projectKey(resolved.extension, { ...table, pitch: 50 }))
+})
+
 test('setting a selected Tool quantity to zero removes it instead of persisting an invalid project', () => {
   const first = { id: 'first', project: { ...project.defaultToolProject, copies: 2 } }
   const second = { id: 'second', project: { ...project.defaultSquareProject, copies: 3 } }

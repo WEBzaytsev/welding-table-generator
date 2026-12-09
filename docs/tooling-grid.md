@@ -12,7 +12,7 @@ This is the generator's geometric contract, **not universal compatibility certif
 - Non-pitch dimensions keep the near datum unchanged. The unused remainder stays at the far edge. For example, changing a D16 top length from 1450 to 1460 mm does not change its 25 mm origin. A custom-sized far corner is not automatically phase-compatible with an accessory referenced to that far edge.
 - **Square** has full-pitch rows and columns. **Diagonal** retains all square points and adds each complete cell's centre; adjacent rows are half a pitch apart with alternating half-pitch horizontal offsets. The wire value `stagger` identifies this documented lattice in the current schema; retired schemas are rejected.
 
-The same canonical points drive 2D, Three.js, engraving, estimates, native DXF, nesting and archives. Rib stations, locating slots, mounting and lifting cutouts can interrupt individual grid holes. They do not shift the lattice to hide a collision. Deliberate manual removals can also leave gaps.
+The table configuration is the single owner of diameter, pitch, origin and lattice. The same values drive the table and every Tool in 2D, Three.js, estimates, native DXF, nesting and archives. The Tools workspace exposes that same system so it can be changed without returning to the table screen; it does not keep an independent per-tool copy. Rib stations, locating slots, mounting and lifting cutouts can interrupt individual grid holes. They do not shift the lattice to hide a collision. Deliberate manual removals can also leave gaps.
 
 ## Stock and hole validation
 
@@ -24,7 +24,7 @@ Thus D16/25 permits stock up to 14 mm under this geometric web rule; D28/50 perm
 
 Custom holes retain their explicit local coordinates. Holes outside the active part, inside slots/windows, too close to another cut, or with colliding serialized IDs are rejected. A valid custom hole replaces conflicting automatic grid holes rather than producing overlapping circles. Removed-hole records are explicit and retained.
 
-The separate wedge extension reuses the fixed lattice and the active table stock. Its fixed 25 mm first row therefore requires 4–9 mm stock. T10 is rejected; the former thickness-dependent row shift is deleted. See [extension geometry](tools-extension.md).
+The wedge extension reuses the active table tooling system and stock. Its first row therefore uses the current origin; the default D16/50/25 system permits 4–9 mm stock under the extension's 8 mm web rule. Incompatible custom systems are rejected rather than silently retaining D16/50 cuts. See [extension geometry](tools-extension.md).
 
 ## Current project contract
 

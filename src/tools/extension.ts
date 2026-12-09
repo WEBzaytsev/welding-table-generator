@@ -1,6 +1,7 @@
 import { FabricationError, fixtureGridPoints, pointInContour as inside, type Contour, type FabricationPart, type Hole, type Point } from '../geometry'
 import { jointOutline, polygonContour as polygon, roundedConvexPolygon, type EdgeJoint } from '../fabricationProfiles'
 import { nativePointContourDistance } from '../contourGeometry'
+import type { Config } from '../model'
 import { validateToolPart } from './fabrication'
 
 export type ExtensionConfig = { length: number; width: number; height: number }
@@ -10,8 +11,8 @@ type ExtensionPart = FabricationPart<ExtensionPartName>
 type Vector3 = [number, number, number]
 export type ExtensionPlacement = { part: ExtensionPartName; instance: number; origin: Vector3; axes: [Vector3, Vector3, Vector3] }
 
-const diameter = 16
-const pitch = 50
+export type ExtensionToolingSystem = Pick<Config, 'holeDiameter' | 'pitch' | 'margin' | 'grid'>
+export const extensionToolingDefaults: ExtensionToolingSystem = { holeDiameter: 16, pitch: 50, margin: 25, grid: 'square' }
 const holeWeb = 8
 export const extensionLimits: Record<keyof ExtensionConfig, { min: number; max: number; step: number }> = {
   length: { min: 400, max: 800, step: 50 }, width: { min: 200, max: 400, step: 50 },
@@ -34,9 +35,9 @@ const rect = (x: number, y: number, width: number, height: number) => polygon([
 ])
 
 const teeth = (centres: number[], width: number, depth: number): EdgeJoint[] => centres.map(centre => ({ centre, width, depth }))
-const stations = (span: number) => Array.from({ length: Math.floor((span - pitch) / pitch) }, (_, index) => (index + 1) * pitch)
+const stations = (span: number, pitch: number) => Array.from({ length: Math.floor((span - pitch) / pitch) }, (_, index) => (index + 1) * pitch)
 
-const verticalSlot = (x: number, y: number, length: number): Contour => {
+const verticalSlot = (x: number, y: number, length: number, diameter: number): Contour => {
   const radius = diameter / 2, travel = (length - diameter) / 2
   return [
     line(point(x + radius, y - travel), point(x + radius, y + travel)),
@@ -45,7 +46,7 @@ const verticalSlot = (x: number, y: number, length: number): Contour => {
     { type: 'arc', center: point(x, y - travel), radius, start: 180, end: 360 },
   ]
 }
-const radialSlot = (center: Point, radius: number): Contour => {
+const radialSlot = (center: Point, radius: number, diameter: number): Contour => {
   const half = diameter / 2, start = 200, end = 340
   return [
     { type: 'arc', center, radius: radius + half, start, end },
@@ -55,41 +56,49 @@ const radialSlot = (center: Point, radius: number): Contour => {
   ]
 }
 
-const grid = (part: ExtensionPart, initial: Hole[] = []): Hole[] => {
+const grid = (part: ExtensionPart, tooling: ExtensionToolingSystem, initial: Hole[] = []): Hole[] => {
+  const { holeDiameter: diameter, pitch, margin } = tooling
   const holes = [...initial], [outer, ...cuts] = part.contours
-  for (const position of fixtureGridPoints(part.width, part.height, { pitch, margin: pitch / 2, grid: 'square' })) {
+  for (const position of fixtureGridPoints(part.width, part.height, tooling)) {
     const candidate = point(position.x, part.name === 'top' ? position.y : part.height - position.y), radius = diameter / 2
     if (inside(candidate, outer) && nativePointContourDistance(candidate, outer) >= radius + holeWeb - epsilon
       && cuts.every(cut => !inside(candidate, cut) && nativePointContourDistance(candidate, cut) >= radius + holeWeb - epsilon)
       && holes.every(hole => distance(candidate, hole) >= radius + hole.d / 2 + holeWeb - epsilon))
-      holes.push({ ...candidate, id: `D16-${candidate.x}-${candidate.y}`, d: diameter, kind: 'grid' })
+      holes.push({ ...candidate, id: `grid:${diameter}:${pitch}:${margin}:${candidate.x}:${candidate.y}`, d: diameter, kind: 'grid' })
   }
   return holes
 }
 
-export const extensionDimensions = ({ length, width, height }: ExtensionConfig, thickness: number) => ({
+export const extensionDimensions = ({ length, width, height }: ExtensionConfig, thickness: number, tooling: ExtensionToolingSystem = extensionToolingDefaults) => ({
   tipHeight: Math.max(50, height / 4),
   sideTop: height - thickness,
-  sideTabs: stations(length),
-  endTabs: stations(width),
+  sideTabs: stations(length, tooling.pitch),
+  endTabs: stations(width, tooling.pitch),
   rootJoints: [height * .2, height * .5, height * .8],
   // Keep ties between hole columns so clamps can pass through the working surface.
-  ribStations: [Math.round(length / (3 * pitch)) * pitch, length - Math.round(length / (3 * pitch)) * pitch],
+  ribStations: [Math.round(length / (3 * tooling.pitch)) * tooling.pitch, length - Math.round(length / (3 * tooling.pitch)) * tooling.pitch],
   ribDepth, ribEndTab, tabWidth, clearance: jointClearance,
 })
-const assertConfig = (config: ExtensionConfig, thickness: number) => {
+const assertConfig = (config: ExtensionConfig, thickness: number, tooling: ExtensionToolingSystem) => {
   for (const name of Object.keys(extensionLimits) as (keyof ExtensionConfig)[]) {
     const value = config[name], { min, max } = extensionLimits[name]
-    if (!Number.isFinite(value) || value < min || value > max) throw new FabricationError('invalid-dimensions', `Параметр расширения ${name} должен быть конечным числом от ${min} до ${max} мм. Металл должен оставлять фиксированный ряд 25 мм и краевую перемычку 8 мм.`, { field: name, min, max })
+    if (!Number.isFinite(value) || value < min || value > max) throw new FabricationError('invalid-dimensions', `Параметр расширения ${name} должен быть конечным числом от ${min} до ${max} мм.`, { field: name, min, max })
   }
-  if (!Number.isFinite(thickness) || thickness < 4 || thickness > pitch / 2 - diameter / 2 - holeWeb) throw new FabricationError('invalid-dimensions', 'Расширение не подходит для текущих параметров стола. Измените параметры стола или удалите расширение из раскроя.', { field: 'thickness' })
+  const { holeDiameter, pitch, margin } = tooling
+  if (![holeDiameter, pitch, margin].every(Number.isFinite) || holeDiameter <= 0 || pitch <= holeDiameter || margin < holeDiameter / 2)
+    throw new FabricationError('invalid-dimensions', 'Система оснастки должна задавать положительные диаметр, шаг и начало сетки.', { field: 'tooling' })
+  if (!Number.isFinite(thickness) || thickness < 4 || thickness > margin - holeDiameter / 2 - holeWeb) throw new FabricationError('invalid-dimensions', 'Расширение не подходит для текущих параметров стола. Измените параметры стола или удалите расширение из раскроя.', { field: 'thickness' })
+  const { sideTabs, endTabs, ribStations } = extensionDimensions(config, thickness, tooling)
+  if (sideTabs.length === 0 || endTabs.length === 0 || ribStations[0] >= ribStations[1])
+    throw new FabricationError('invalid-dimensions', 'Шаг системы оснастки не оставляет места для установочных соединений расширения.', { field: 'pitch' })
 }
 
 /** Reference topology; unmeasured joint, window and mounting dimensions are proposed, not vendor drawings. */
-export const extensionParts = (config: ExtensionConfig, thickness: number): ExtensionPart[] => {
-  assertConfig(config, thickness)
+export const extensionParts = (config: ExtensionConfig, thickness: number, tooling: ExtensionToolingSystem = extensionToolingDefaults): ExtensionPart[] => {
+  assertConfig(config, thickness, tooling)
   const { length, width, height } = config
-  const { tipHeight, sideTop, sideTabs, endTabs, rootJoints, ribStations } = extensionDimensions(config, thickness)
+  const { holeDiameter: diameter, pitch, margin } = tooling
+  const { tipHeight, sideTop, sideTabs, endTabs, rootJoints, ribStations } = extensionDimensions(config, thickness, tooling)
   const clearance = jointClearance, notchDepth = thickness + clearance / 2
   const slope = (height - tipHeight) / length
   const windowTop = sideTop - 45, rootRail = 55, lowerRail = 30 * Math.hypot(1, slope)
@@ -114,8 +123,8 @@ export const extensionParts = (config: ExtensionConfig, thickness: number): Exte
   const inset = thickness + 20
   const pivot = { id: 'mount-pivot', x: width / 2, y: height / 2, d: diameter, kind: 'mount' as const }
   const mountingCuts = [
-    ...[inset, width - inset].flatMap(x => [height * .25, height * .75].map(y => verticalSlot(x, y, height * .2))),
-    radialSlot(pivot, pitch),
+    ...[inset, width - inset].flatMap(x => [height * .25, height * .75].map(y => verticalSlot(x, y, height * .2, diameter))),
+    radialSlot(pivot, pitch, diameter),
   ]
   const ribLeft = thickness + clearance / 2, ribRight = width - ribLeft
   const rib = jointOutline([point(ribLeft, 0), point(ribRight, 0), point(ribRight, ribDepth), point(ribLeft, ribDepth)], [
@@ -130,8 +139,8 @@ export const extensionParts = (config: ExtensionConfig, thickness: number): Exte
     part('crossRib', 'Поперечная перемычка', width, ribDepth + thickness, 2, [rib]),
   ]
   for (const part of parts) {
-    if (part.name !== 'crossRib') part.holes = grid(part, part.name === 'nearEnd' ? [pivot] : [])
-    if (part.name !== 'crossRib' && part.name !== 'top' && !part.holes.some(hole => hole.kind === 'grid' && Math.abs(hole.y - (part.height - pitch / 2)) < epsilon))
+    if (part.name !== 'crossRib') part.holes = grid(part, tooling, part.name === 'nearEnd' ? [pivot] : [])
+    if (part.name !== 'crossRib' && part.name !== 'top' && !part.holes.some(hole => hole.kind === 'grid' && Math.abs(hole.y - (part.height - margin)) < epsilon))
       throw new FabricationError('missing-grid-row', 'Крайний ряд отверстий не помещается. Измените размеры расширения.', { part: part.name })
     validateToolPart(part, { holeWeb, cutWeb: 3 })
   }
@@ -139,10 +148,10 @@ export const extensionParts = (config: ExtensionConfig, thickness: number): Exte
 }
 
 /** X points away from the host table; the working top is horizontal and Z is up. */
-export const extensionAssembly = (config: ExtensionConfig, thickness: number): ExtensionPlacement[] => {
-  assertConfig(config, thickness)
+export const extensionAssembly = (config: ExtensionConfig, thickness: number, tooling: ExtensionToolingSystem = extensionToolingDefaults): ExtensionPlacement[] => {
+  assertConfig(config, thickness, tooling)
   const { length, width, height } = config
-  const { tipHeight, ribStations } = extensionDimensions(config, thickness)
+  const { tipHeight, ribStations } = extensionDimensions(config, thickness, tooling)
   const top: ExtensionPlacement['axes'] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
   const side: ExtensionPlacement['axes'] = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
   const end: ExtensionPlacement['axes'] = [[0, 1, 0], [0, 0, 1], [1, 0, 0]]

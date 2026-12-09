@@ -3,7 +3,7 @@ import type { Config } from '../model'
 import type { NestingResult } from '../nesting'
 import { validNestingInventory } from '../nestingJob'
 import { automaticNestingOptions } from '../nestingSettings'
-import { extensionAssembly, extensionDefaults, extensionParts, type ExtensionConfig } from './extension'
+import { extensionAssembly, extensionDefaults, extensionParts, extensionToolingDefaults, type ExtensionConfig, type ExtensionToolingSystem } from './extension'
 import { compactExtensionAssembly, compactExtensionDefaults, compactExtensionParts, type CompactExtensionConfig } from './compactExtension'
 import { viseModuleAssembly, viseModuleDefaults, viseModuleParts, type ViseModuleConfig } from './viseModule'
 import { squareDefaults, squareParts, type SquareConfig } from './square'
@@ -87,11 +87,26 @@ export const parseToolProject = (text: string): ToolProject => {
 }
 
 type ToolTableSettings = Pick<Config, 'length' | 'width' | 'height' | 'thickness' | 'holeDiameter' | 'pitch' | 'margin' | 'grid'>
+type ToolRuntimeSettings = Pick<Config, 'thickness'> & Partial<ExtensionToolingSystem>
 
-/** The table owns stock and the vise mounting-grid interface. */
-export const projectAtTable = (project: ToolProject, table: ToolTableSettings): ToolProject => project.tool === 'viseModule'
-  ? { ...project, size: { ...project.size, holeDiameter: table.holeDiameter, holePitch: table.pitch, holeInset: table.margin, grid: table.grid } }
-  : project
+const projectWithTooling = (project: ToolProject, tooling: ExtensionToolingSystem): ToolProject => {
+  switch (project.tool) {
+    case 'extension': return project
+    case 'compactExtension': return { ...project, size: { ...project.size, holeDiameter: tooling.holeDiameter, holePitch: tooling.pitch, holeInset: tooling.margin } }
+    case 'viseModule': return { ...project, size: { ...project.size, holeDiameter: tooling.holeDiameter, holePitch: tooling.pitch, holeInset: tooling.margin, grid: tooling.grid } }
+    case 'square': return { ...project, size: { ...project.size, holeDiameter: tooling.holeDiameter } }
+    case 'cornerBracket': return { ...project, size: { ...project.size, holeDiameter: tooling.holeDiameter, holePitch: tooling.pitch } }
+  }
+}
+const runtimeTooling = (project: ToolProject, table: ToolRuntimeSettings): ExtensionToolingSystem => ({
+  holeDiameter: table.holeDiameter ?? ('holeDiameter' in project.size ? project.size.holeDiameter : extensionToolingDefaults.holeDiameter),
+  pitch: table.pitch ?? ('holePitch' in project.size ? project.size.holePitch : extensionToolingDefaults.pitch),
+  margin: table.margin ?? ('holeInset' in project.size ? project.size.holeInset : extensionToolingDefaults.margin),
+  grid: table.grid ?? ('grid' in project.size ? project.size.grid : extensionToolingDefaults.grid),
+})
+
+/** The table owns stock and the shared tooling system used by every Tool. */
+export const projectAtTable = (project: ToolProject, table: ToolTableSettings): ToolProject => projectWithTooling(project, table)
 
 /** Explicitly discards one Tool's saved geometry while retaining its sheet settings. */
 export const resetToolProject = (project: ToolProject, table: ToolTableSettings): ToolProject => {
@@ -134,21 +149,26 @@ export const readToolProjectAtTable = (text: string, table: ToolTableSettings): 
 }
 
 export const projectJson = (project: ToolProject) => JSON.stringify(project)
-export const projectKey = (project: ToolProject, table: Pick<Config, 'thickness'>) => JSON.stringify([project.version, project.tool, Object.entries(project.size).sort(([a], [b]) => a.localeCompare(b)), table.thickness, project.sheet.length, project.sheet.width, project.sheet.edgeGap, project.sheet.partGap, project.copies])
-export const projectModelParts = (project: ToolProject, table: Pick<Config, 'thickness'>): FabricationPart[] => {
-  switch (project.tool) {
-    case 'extension': return extensionParts(project.size, table.thickness)
-    case 'compactExtension': return compactExtensionParts(project.size, table.thickness)
-    case 'viseModule': return viseModuleParts(project.size, table.thickness)
-    case 'square': return squareParts(project.size, table.thickness)
-    case 'cornerBracket': return cornerBracketParts(project.size, table.thickness)
+export const projectKey = (project: ToolProject, table: ToolRuntimeSettings) => {
+  const tooling = runtimeTooling(project, table), resolved = projectWithTooling(project, tooling)
+  return JSON.stringify([resolved.version, resolved.tool, Object.entries(resolved.size).sort(([a], [b]) => a.localeCompare(b)), table.thickness, tooling, resolved.sheet.length, resolved.sheet.width, resolved.sheet.edgeGap, resolved.sheet.partGap, resolved.copies])
+}
+export const projectModelParts = (project: ToolProject, table: ToolRuntimeSettings): FabricationPart[] => {
+  const tooling = runtimeTooling(project, table), resolved = projectWithTooling(project, tooling)
+  switch (resolved.tool) {
+    case 'extension': return extensionParts(resolved.size, table.thickness, tooling)
+    case 'compactExtension': return compactExtensionParts(resolved.size, table.thickness, tooling.grid)
+    case 'viseModule': return viseModuleParts(resolved.size, table.thickness)
+    case 'square': return squareParts(resolved.size, table.thickness)
+    case 'cornerBracket': return cornerBracketParts(resolved.size, table.thickness)
   }
 }
-export const projectParts = (project: ToolProject, table: Pick<Config, 'thickness'>): FabricationPart[] => projectModelParts(project, table).map(part => ({ ...part, count: part.count * project.copies }))
+export const projectParts = (project: ToolProject, table: ToolRuntimeSettings): FabricationPart[] => projectModelParts(project, table).map(part => ({ ...part, count: part.count * project.copies }))
 export const projectEnvelope = (project: ToolProject, table: Pick<Config, 'thickness'>) => ({ length: project.size.length, width: project.size.width, height: project.tool === 'square' ? table.thickness : project.size.height })
-export const projectAssembly = (project: ToolProject, table: Pick<Config, 'thickness'>): ToolPlacement[] => {
+export const projectAssembly = (project: ToolProject, table: ToolRuntimeSettings): ToolPlacement[] => {
+  const tooling = runtimeTooling(project, table)
   switch (project.tool) {
-    case 'extension': return extensionAssembly(project.size, table.thickness)
+    case 'extension': return extensionAssembly(project.size, table.thickness, tooling)
     case 'compactExtension': return compactExtensionAssembly(project.size, table.thickness)
     case 'viseModule': return viseModuleAssembly(project.size, table.thickness)
     case 'square': return [{ part: 'square', instance: 0, origin: [0, 0, table.thickness / 2], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }]
@@ -158,6 +178,6 @@ export const projectAssembly = (project: ToolProject, table: Pick<Config, 'thick
 export const projectNestingOptions = (project: ToolProject) => ({ ...automaticNestingOptions(project.sheet), attempts: 60 })
 
 /** Rejects a result whose parts, instances, sheets, stock or geometry no longer match this project. */
-export function validProjectLayout(project: ToolProject, table: Pick<Config, 'thickness'>, result: NestingResult | undefined, key: string | undefined): boolean {
+export function validProjectLayout(project: ToolProject, table: ToolRuntimeSettings, result: NestingResult | undefined, key: string | undefined): boolean {
   return Boolean(result && key === projectKey(project, table) && validNestingInventory(projectParts(project, table), result, projectNestingOptions(project)))
 }

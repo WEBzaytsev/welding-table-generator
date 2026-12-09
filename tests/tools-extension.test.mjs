@@ -52,6 +52,7 @@ test('reference topology: horizontal perforated top, taper, large windows, open 
   assert.throws(() => extensionPartsWithStock({ ...extensionDefaults, thickness: NaN }))
   assert.throws(() => extensionPartsWithStock({ ...extensionDefaults, width: 199 }))
   assert.throws(() => extensionPartsWithStock({ ...extensionDefaults, height: 301 }))
+  assert.throws(() => extensionParts(extensionDefaults, 6, { holeDiameter: 16, pitch: 150, margin: 25, grid: 'square' }), /не оставляет места/)
 })
 
 test('mounting arc rotates a D16/50 module around the centre pivot', () => {

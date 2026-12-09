@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { GeneratorShell, NumberField, ParameterGroup, VisualizationSettings, type ViewMode, type VisualSettings } from '../GeneratorWorkspace'
 import { PartsLayout } from '../PartsLayout'
 import { display, mmPerInch, projectConfig, readDisplay, type Config } from '../model'
+import { ToolingSystemFields } from '../ToolingSystemFields'
 
 import { Icon } from '../Icon'
 
@@ -21,7 +22,7 @@ export type ToolsWorkspaceProps = {
   notice: string; onDismissNotice: () => void
   units: Config['units']; onUnits: (units: Config['units']) => void
   visual: VisualSettings; onVisual: (changes: Partial<VisualSettings>) => void
-  tableConfig: Config; onAddToTable: (project: ToolProject) => void
+  tableConfig: Config; onTableConfig: (config: Config) => void; onAddToTable: (project: ToolProject) => void
 }
 const storageKey = 'weldingToolsProject'
 
@@ -36,6 +37,11 @@ const sizeLabels: Record<ToolDimension, string> = {
 }
 
 const sizeLimits = { extension: extensionLimits, compactExtension: compactExtensionLimits, square: squareLimits, cornerBracket: cornerBracketLimits, viseModule: viseModuleLimits }
+const extraDimensions: Partial<Record<ToolId, ToolDimension[]>> = {
+  viseModule: ['slotWidth', 'slotInnerRadius', 'tipHeight', 'tabWidth', 'clearance'],
+  square: ['endOffset'],
+  cornerBracket: ['slotLength', 'cornerCut', 'tipWidth', 'tabWidth', 'clearance'],
+}
 export const replaceStoredToolProject = (storage: Pick<Storage, 'setItem'>, key: string, project: ToolProject) => storage.setItem(key, projectJson(project))
 export const releaseToolStorageBlock = (blockedKey: string | null, rootKey: string) => blockedKey === rootKey ? rootKey : null
 export const toolAutosaveKeys = (rootKey: string, tool: ToolId, suppressedKey: string | null) => {
@@ -59,7 +65,7 @@ export const loadToolWorkspaceProject = (shared: string | null, saved: string | 
     }
   }
 }
-export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, onDismissNotice, units, onUnits, visual, onVisual, tableConfig, onAddToTable }: ToolsWorkspaceProps) {
+export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, onDismissNotice, units, onUnits, visual, onVisual, tableConfig, onTableConfig, onAddToTable }: ToolsWorkspaceProps) {
   const [initial] = useState(() => {
     const shared = new URLSearchParams(location.search).get('toolProject')
     return loadToolWorkspaceProject(shared, shared === null ? localStorage.getItem(storageKey) : null, tableConfig)
@@ -164,9 +170,8 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
     if (!(name in project.size) || !(name in limits)) return null
     const value = project.size[name as keyof typeof project.size]
     const range = limits[name as keyof typeof limits]
-    const readOnly = project.tool === 'viseModule' && ['holeDiameter', 'holePitch', 'holeInset'].includes(name)
     const label = name === 'height' && project.tool !== 'extension' ? 'Высота' : sizeLabels[name]
-    return <NumberField key={`${project.tool}:${name}`} label={label} readOnly={readOnly} value={String(Number(display(value, units, 3)))} min={range.min / factor} max={range.max / factor} step={range.step / factor}
+    return <NumberField key={`${project.tool}:${name}`} label={label} value={String(Number(display(value, units, 3)))} min={range.min / factor} max={range.max / factor} step={range.step / factor}
       onValue={value => applySize(name, value)} />
   }
   return <GeneratorShell workspace="tools" onWorkspace={value => { if (value === 'table') onBack() }} dark={dark} onTheme={onTheme} units={units} onUnits={onUnits} view={view}
@@ -176,10 +181,8 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
       <>
         <section className="fixture-card"><h3>Инструмент</h3><label className="field"><span>Выберите изделие</span><select aria-label="Выбрать изделие" value={project.tool} onChange={event => { const value = event.target.value; if (isToolId(value)) selectTool(value) }}>{toolIds.map(id => <option key={id} value={id}>{toolLabels[id]}</option>)}</select></label></section>
         <ParameterGroup title={<>Размеры ({unitLabel})</>} defaultOpen><div className="fields">{sizeField('length')}{sizeField('width')}{project.tool === 'square' ? sizeField('armWidth') : sizeField('height')}</div></ParameterGroup>
-        {project.tool === 'viseModule' && <><ParameterGroup title={<>Монтажная сетка стола ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('holePitch')}{sizeField('holeInset')}</div><p>Совпадает с сеткой текущего стола.</p></ParameterGroup><ParameterGroup title={<>Пазы тисков и установочные соединения ({unitLabel})</>}><div className="fields">{sizeField('slotWidth')}{sizeField('slotInnerRadius')}{sizeField('tipHeight')}{sizeField('tabWidth')}{sizeField('clearance')}</div></ParameterGroup></>}
-        {project.tool === 'square' && <ParameterGroup title={<>Монтажные отверстия ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('endOffset')}</div></ParameterGroup>}
-        {project.tool === 'compactExtension' && <ParameterGroup title={<>Сетка оснастки ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('holePitch')}{sizeField('holeInset')}</div><p>Отступ задаётся от краёв рабочей поверхности и монтажного торца.</p></ParameterGroup>}
-        {project.tool === 'cornerBracket' && <><ParameterGroup title={<>Монтажные отверстия и паз ({unitLabel})</>}><div className="fields">{sizeField('holeDiameter')}{sizeField('holePitch')}{sizeField('slotLength')}</div></ParameterGroup><ParameterGroup title={<>Профиль и установочные соединения ({unitLabel})</>}><div className="fields">{sizeField('cornerCut')}{sizeField('tipWidth')}{sizeField('tabWidth')}{sizeField('clearance')}</div></ParameterGroup></>}
+        <ParameterGroup title="Система оснастки" defaultOpen><p>Это текущая система оснастки стола.</p><ToolingSystemFields config={tableConfig} onChange={onTableConfig} /></ParameterGroup>
+        {(extraDimensions[project.tool]?.length ?? 0) > 0 && <ParameterGroup title={<>Дополнительные параметры ({unitLabel})</>}><div className="fields">{extraDimensions[project.tool]?.map(sizeField)}</div></ParameterGroup>}
 
       </>
     </>}

@@ -11,7 +11,6 @@ import {
   partLabels,
   projectConfig,
   readPart,
-  presetValues,
   readDisplay,
   type Config,
   type CustomHole,
@@ -25,6 +24,7 @@ import { Checkbox, GeneratorShell, NumberField, ParameterGroup, SliderField, Vis
 import { PartsLayout } from './PartsLayout'
 import { useWorkspaceNavigation } from './viewNavigation'
 import { TableTools } from './tools/TableTools'
+import { ToolingSystemFields } from './ToolingSystemFields'
 import type { ToolProject } from './tools/project'
 import { clampNumeric, numericBounds, parseTableProject, recoverZeroQuantityToolSelections, tableProjectFromQuery, tableProjectQuery, type BooleanKey, type NumericKey } from './tableProject'
 import { previewTable } from './serverApi'
@@ -157,10 +157,6 @@ export default function App() {
     setNotice('Сохранённый проект заменён начальными параметрами.')
   }
   const patch = <K extends keyof Config>(key: K, value: Config[K]) => applyTableConfig({ ...config, [key]: value })
-  const setPreset = (preset: Config['preset']) => {
-    const values = preset === 'Custom' ? {} : presetValues[preset]
-    if (applyTableConfig({ ...config, ...values, preset }) && preset === 'Custom') setNotice('Укажите диаметр отверстий, шаг и начало сетки в полях ниже.')
-  }
   const setNumeric = (key: NumericKey, value: number) => {
     if (!Number.isFinite(value)) return false
     const next = { ...config, [key]: clampNumeric(key, value) }
@@ -217,7 +213,7 @@ export default function App() {
     } catch (error) { reportError(error) }
   }
 
-  if (workspace === 'tools') return <Suspense fallback={<div className="three-loading">Загрузка инструментов…</div>}><ToolsWorkspace view={view} onView={setView} notice={notice} onDismissNotice={() => setNotice('')} tableConfig={config} onAddToTable={project => void addToTable(project)} dark={dark} onTheme={() => setDark(value => !value)} onBack={() => selectWorkspace('table')} units={config.units} onUnits={units => patch('units', units)} visual={config} onVisual={changes => setConfig(current => ({ ...current, ...changes }))} /></Suspense>
+  if (workspace === 'tools') return <Suspense fallback={<div className="three-loading">Загрузка инструментов…</div>}><ToolsWorkspace view={view} onView={setView} notice={notice} onDismissNotice={() => setNotice('')} tableConfig={config} onTableConfig={applyTableConfig} onAddToTable={project => void addToTable(project)} dark={dark} onTheme={() => setDark(value => !value)} onBack={() => selectWorkspace('table')} units={config.units} onUnits={units => patch('units', units)} visual={config} onVisual={changes => setConfig(current => ({ ...current, ...changes }))} /></Suspense>
   return <GeneratorShell workspace="table" onWorkspace={selectWorkspace} dark={dark} onTheme={() => setDark(value => !value)} units={config.units} onUnits={units => patch('units', units)} view={view} onView={setView} notice={notice} onDismissNotice={() => setNotice('')}
     settings={<>
           {rejectedTableStorage && <div className="tool-recovery socket-error" role="alert"><p>Сохранённый проект стола недействителен. Исходная запись не изменена.</p><button className="secondary" onClick={resetRejectedTable}>Сбросить сохранённый проект</button></div>}
@@ -234,14 +230,7 @@ export default function App() {
             </div>
           </ParameterGroup>
           <ParameterGroup title={<>Система оснастки</>} defaultOpen>
-
-            <div className="preset">{(['D16', 'D28', 'Custom'] as const).map(preset => <button key={preset} className={config.preset === preset ? 'active' : ''} onClick={() => setPreset(preset)}>{preset === 'Custom' && <Icon name="target" size={12} />}{preset === 'Custom' ? 'Своя' : preset}</button>)}</div>
-            <div className="fields three">{numericInput('holeDiameter', 'Диаметр отверстия Ø', numericBounds.holeDiameter.min, numericBounds.holeDiameter.max, 1)}{numericInput('pitch', 'Шаг', config.holeDiameter + 10, numericBounds.pitch.max, 5)}{numericInput('margin', 'Начало сетки', config.holeDiameter / 2 + 5, Math.min(config.length, config.width) / 2 - 10, 5)}</div>
-            <details className="field-help"><summary>Начало сетки</summary>
-            <p>Отступ задаётся от краёв столешницы и от рабочей поверхности юбок. При изменении размеров крайний остаток может измениться.</p>
-            <p>Режим дюймов меняет отображение размеров, но не добавляет сетку 5/8″.</p>
-            </details>
-            <div className="hole-pattern"><span>Схема отверстий</span><div className="grid-buttons"><button className={config.grid === 'square' ? 'active' : ''} onClick={() => patch('grid', 'square')}>Квадратная сетка</button><button className={config.grid === 'staggered' ? 'active' : ''} onClick={() => patch('grid', 'staggered')}>Диагональная сетка</button></div>{config.grid === 'staggered' && <p>Добавляет отверстия в центрах ячеек квадратной сетки.</p>}</div>
+            <ToolingSystemFields config={config} onChange={applyTableConfig} />
             <div className="fixture-options">{toggle('skirtHoles', 'Отверстия в юбках')}
 
               {toggle('engraving', 'Гравировка сетки')}
