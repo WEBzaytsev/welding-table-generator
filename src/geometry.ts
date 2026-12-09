@@ -24,6 +24,7 @@ const layoutGap = 80
 const densityKgPerMm3 = 7.85e-6
 const minimumHoleWeb = 3
 const mountHoleWeb = 7
+const legPlateMinimumWeb = 5
 const epsilon = 1e-6
 const point = (x: number, y: number): Point => ({ x, y })
 const key = (part: PartName, x: number, y: number) => `${part}:${x.toFixed(3)}:${y.toFixed(3)}`
@@ -46,6 +47,12 @@ export const internalCutsInsideOuter = (part: FabricationPart, web = 0): boolean
 
 const line = (from: Point, to: Point): LineSegment => ({ type: 'line', from, to })
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
+const circleClearsCenteredSquare = (center: Point, diameter: number, squareSize: number, web: number) => {
+  const halfSize = squareSize / 2
+  const dx = Math.max(Math.abs(center.x) - halfSize, 0)
+  const dy = Math.max(Math.abs(center.y) - halfSize, 0)
+  return squareSize > 0 && diameter > 0 && Math.hypot(dx, dy) >= diameter / 2 + web
+}
 
 const clipEngravingAroundHole = (mark: EngravingLine, hole: Hole): EngravingLine[] => {
   const dx = mark.to.x - mark.from.x
@@ -105,11 +112,11 @@ export const legCornerPlateSpec = (c: Config): LegCornerPlateSpec | undefined =>
   const holeSpacing = c.legPlateHoleSpacing
   const jumperLength = c.height - c.thickness
   const jumperWidth = c.height * 0.3
-  const minimumEdgeWeb = 5
+  const minimumEdgeWeb = legPlateMinimumWeb
   const reliefRadius = c.dogBones ? c.dogBoneDiameter / 2 : 0
   const jumperTabWidth = Math.min(c.tabWidth, jumperWidth - 2 * (minimumEdgeWeb + reliefRadius))
   const jumperTabDepth = thickness
-  const jumperSlotCenter = -(c.legProfileSize / 2 + c.thickness / (2 * Math.SQRT2))
+  const preferredJumperSlotCenter = -(c.legProfileSize / 2 + c.thickness / (2 * Math.SQRT2))
   const jumperSlotLength = jumperTabWidth + c.clearance
   const jumperSlotWidth = c.thickness + c.clearance
   const notchDepth = c.thickness + c.clearance
@@ -119,8 +126,13 @@ export const legCornerPlateSpec = (c: Config): LegCornerPlateSpec | undefined =>
   const weldReliefDepth = notchDepth
   const holesFit = holeSpacing > 0 && holeDiameter > 0
     && holeSpacing / 2 + holeDiameter / 2 + minimumEdgeWeb <= size / 2
-  const legClearsHoles = c.legProfileSize > 0
-    && c.legProfileSize / 2 + minimumEdgeWeb <= holeSpacing / 2 - holeDiameter / 2
+  const tubeHalfSize = c.legProfileSize / 2
+  const tubeFitsMountPlate = c.legProfileSize > 0 && tubeHalfSize + minimumEdgeWeb <= size / 2
+  const tubeClearsHoles = [-holeSpacing / 2, holeSpacing / 2].every(x =>
+    [-holeSpacing / 2, holeSpacing / 2].every(y =>
+      circleClearsCenteredSquare(point(x, y), holeDiameter, c.legProfileSize, minimumEdgeWeb),
+    ),
+  )
   const notchesFit = notchWidth + 2 * (minimumEdgeWeb + reliefRadius) <= size
     && notchDepth + minimumEdgeWeb + reliefRadius < size / 2
     && c.tabWidth + 2 * c.thickness <= size
@@ -129,12 +141,25 @@ export const legCornerPlateSpec = (c: Config): LegCornerPlateSpec | undefined =>
     && weldReliefLand >= minimumEdgeWeb + reliefRadius
     && holeSpacing / 2 + holeDiameter / 2 + minimumEdgeWeb + reliefRadius <= size / 2 - weldReliefDepth
   const jumperSlotExtent = (jumperSlotLength + jumperSlotWidth) / (2 * Math.SQRT2)
+  const jumperSlotFitsPlate = (center: number) =>
+    Math.abs(center) + jumperSlotExtent + minimumEdgeWeb + reliefRadius <= size / 2 - notchDepth
+  const holesClearJumperSlotAt = (center: number) => [-holeSpacing / 2, holeSpacing / 2].every(x =>
+    [-holeSpacing / 2, holeSpacing / 2].every(y => {
+      const dx = x - center
+      const dy = y - center
+      const tangent = (dx - dy) * Math.SQRT1_2
+      const normal = (dx + dy) * Math.SQRT1_2
+      const gapX = Math.max(Math.abs(tangent) - jumperSlotLength / 2, 0)
+      const gapY = Math.max(Math.abs(normal) - jumperSlotWidth / 2, 0)
+      return Math.hypot(gapX, gapY) >= holeDiameter / 2 + minimumEdgeWeb + reliefRadius
+    }),
+  )
+  const jumperSlotCenter = [preferredJumperSlotCenter, 0]
+    .find(center => jumperSlotFitsPlate(center) && holesClearJumperSlotAt(center)) ?? Number.NaN
   const jumperFits = jumperTabWidth > 0
     && jumperTabWidth + 2 * (minimumEdgeWeb + reliefRadius) <= jumperWidth
     && jumperLength - jumperTabDepth >= minimumEdgeWeb
-    && jumperWidth + 2 * minimumEdgeWeb <= Math.SQRT2 * (size - c.legProfileSize)
-    && Math.abs(jumperSlotCenter) + jumperSlotExtent + minimumEdgeWeb + reliefRadius <= size / 2 - notchDepth
-  const legClearsNotches = c.legProfileSize / 2 + minimumEdgeWeb + reliefRadius <= size / 2 - notchDepth
+    && Number.isFinite(jumperSlotCenter)
   const clearsNotch = (x: number, y: number, notchX: number, notchY: number, width: number, height: number) => {
     const dx = Math.max(Math.abs(x - notchX) - width / 2, 0)
     const dy = Math.max(Math.abs(y - notchY) - height / 2, 0)
@@ -146,17 +171,7 @@ export const legCornerPlateSpec = (c: Config): LegCornerPlateSpec | undefined =>
       && clearsNotch(x, y, 0, size / 2 - notchDepth / 2, notchWidth, notchDepth),
     ),
   )
-  const holesClearJumperSlot = [-holeSpacing / 2, holeSpacing / 2].every(x =>
-    [-holeSpacing / 2, holeSpacing / 2].every(y => {
-      const dx = x - jumperSlotCenter
-      const dy = y - jumperSlotCenter
-      const tangent = (dx - dy) * Math.SQRT1_2
-      const normal = (dx + dy) * Math.SQRT1_2
-      const gapX = Math.max(Math.abs(tangent) - jumperSlotLength / 2, 0)
-      const gapY = Math.max(Math.abs(normal) - jumperSlotWidth / 2, 0)
-      return Math.hypot(gapX, gapY) >= holeDiameter / 2 + minimumEdgeWeb + reliefRadius
-    }),
-  )
+  const holesClearJumperSlot = Number.isFinite(jumperSlotCenter)
   const frame = framePositions(c)
   const ribClearance = size / 2 + c.thickness / 2
   const overlapsRib = (center: number, positions: number[]) => positions.some(position =>
@@ -164,7 +179,7 @@ export const legCornerPlateSpec = (c: Config): LegCornerPlateSpec | undefined =>
   )
   const clearsFrame = !c.ribs || !overlapsRib(centerX, frame.short) && !overlapsRib(centerZ, frame.long)
   if (size <= 0 || thickness <= 0 || holeDiameter <= 0 || c.legLength <= thickness || centerX < size / 2 || centerZ < size / 2
-    || !holesFit || !legClearsHoles || !notchesFit || !weldReliefFits || !jumperFits || !legClearsNotches || !holesClearNotches || !holesClearJumperSlot || !clearsFrame) return undefined
+    || !holesFit || !tubeFitsMountPlate || !tubeClearsHoles || !notchesFit || !weldReliefFits || !jumperFits || !holesClearNotches || !holesClearJumperSlot || !clearsFrame) return undefined
   return {
     size, thickness, centerX, centerZ, holeDiameter, holeSpacing, jumperLength, jumperWidth,
     jumperTabWidth, jumperTabDepth, jumperSlotCenter, jumperSlotLength, jumperSlotWidth,
@@ -471,10 +486,13 @@ export const fabricationError = (c: Config, preparedParts?: Part[]): Fabrication
       if (!removeConfiguredHoles(custom.part, [hole], c).length) continue
       const part = parts.find(p => p.name === custom.part)
       const web = custom.d / 2 + minimumHoleWeb
+      const clearsLegTube = custom.part !== 'legMountPlate' || !c.legMounts || c.legMountStyle !== 'cornerPlate'
+        || circleClearsCenteredSquare(hole, custom.d, c.legProfileSize, legPlateMinimumWeb)
       if (![custom.x, custom.y, custom.d].every(Number.isFinite) || custom.d <= 0 || !part
         || !pointInContour(hole, part.contours[0]) || nativePointContourDistance(hole, part.contours[0]) < web - epsilon
         || part.contours.slice(1).some(cut => pointInContour(hole, cut) || nativePointContourDistance(hole, cut) < web - epsilon)
-        || part.holes.some(other => other.id !== hole.id && distance(hole, other) < (hole.d + other.d) / 2 + minimumHoleWeb - epsilon))
+        || part.holes.some(other => other.id !== hole.id && distance(hole, other) < (hole.d + other.d) / 2 + minimumHoleWeb - epsilon)
+        || !clearsLegTube)
         return new FabricationError('custom-hole', 'Пользовательское отверстие находится за пределами детали, пересекается с другим вырезом или оставляет недостаточно металла. Перед изготовлением измените или удалите его.', { part: custom.part, id: String(custom.id) })
     }
   }

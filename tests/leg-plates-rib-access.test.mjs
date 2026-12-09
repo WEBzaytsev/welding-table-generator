@@ -3,11 +3,11 @@ import { after, before, test } from 'node:test'
 import { createServer } from 'vite'
 import DxfParser from 'dxf-parser'
 
-let server, geometry, native, dxf, settings, model
+let server, geometry, native, dxf, settings, model, assembly
 before(async () => {
   server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } })
-  ;[geometry, native, dxf, settings, model] = await Promise.all([
-    '/src/geometry.ts', '/src/contourGeometry.ts', '/src/dxf.ts', '/src/nestingSettings.ts', '/src/model.ts',
+  ;[geometry, native, dxf, settings, model, assembly] = await Promise.all([
+    '/src/geometry.ts', '/src/contourGeometry.ts', '/src/dxf.ts', '/src/nestingSettings.ts', '/src/model.ts', '/src/tableAssembly.ts',
   ].map(path => server.ssrLoadModule(path)))
 })
 after(async () => { await server?.close() })
@@ -64,6 +64,63 @@ test('four plain leg mounting plates match the corner plates and retain native f
     assert.deepEqual(layout.map(p => p.instance), [0, 1, 2, 3])
     assert.equal(settings.nestingParts({ ...c, nestingCopies: 2 }).find(p => p.name === lower.name).count, 8)
   }
+})
+
+test('welded 80 mm tube uses true bolt clearance and an independent upper jumper', () => {
+  const c = config({
+    thickness: 8,
+    legPlateSize: 150,
+    legPlateHoleDiameter: 16,
+    legPlateHoleSpacing: 100,
+    legProfileSize: 80,
+  })
+  const spec = geometry.legCornerPlateSpec(c)
+  assert.ok(spec)
+  near(spec.jumperSlotCenter, 0)
+  assert.equal(geometry.fabricationError(c), undefined)
+
+  const tubeCornerToHoleEdge = Math.hypot(
+    c.legPlateHoleSpacing / 2 - c.legProfileSize / 2,
+    c.legPlateHoleSpacing / 2 - c.legProfileSize / 2,
+  ) - c.legPlateHoleDiameter / 2
+  assert.ok(tubeCornerToHoleEdge >= 5)
+
+  const parts = geometry.makeParts(c)
+  const upper = parts.find(part => part.name === 'legCornerPlate')
+  const lower = parts.find(part => part.name === 'legMountPlate')
+  assert.ok(upper && lower)
+  assert.deepEqual(
+    lower.holes.map(({ x, y, d }) => ({ x, y, d })),
+    upper.holes.map(({ x, y, d }) => ({ x, y, d })),
+  )
+  assert.ok(upper.slots.some(slot => slot.x === spec.jumperSlotCenter && slot.y === spec.jumperSlotCenter))
+  assert.deepEqual(lower.slots, [])
+
+  const assembled = assembly.tableAssembly(c, parts)
+  const corners = assembled.plates.filter(part => part.part === 'legCornerPlate')
+  const jumpers = assembled.plates.filter(part => part.part === 'legJumper')
+  assert.equal(corners.length, 4)
+  assert.equal(jumpers.length, 4)
+  corners.forEach((corner, index) => near(
+    Math.hypot(jumpers[index].position[0] - corner.position[0], jumpers[index].position[2] - corner.position[2]),
+    -spec.jumperSlotCenter * Math.SQRT2,
+  ))
+
+  const preserved = config({ ...c, legProfileSize: 60 })
+  near(
+    geometry.legCornerPlateSpec(preserved).jumperSlotCenter,
+    -(preserved.legProfileSize / 2 + preserved.thickness / (2 * Math.SQRT2)),
+  )
+  assert.equal(geometry.legCornerPlateSpec({ ...c, legProfileSize: 90 }), undefined)
+  assert.equal(geometry.fabricationError({ ...c, legProfileSize: 90 })?.code, 'leg-plates')
+
+  const blockedCustomHole = { ...c, customHoles: [{ id: 'tube-overlap', part: 'legMountPlate', x: 0, y: 0, d: 12 }] }
+  assert.equal(geometry.fabricationError(blockedCustomHole)?.code, 'custom-hole')
+  assert.throws(() => dxf.fullDxf(blockedCustomHole), /Пользовательское отверстие/)
+  assert.equal(geometry.fabricationError({
+    ...c,
+    customHoles: [{ id: 'tube-clear', part: 'legMountPlate', x: 0, y: 60, d: 12 }],
+  }), undefined)
 })
 
 test('mounting plates remain absent when mounts are disabled or use bolt patterns', () => {

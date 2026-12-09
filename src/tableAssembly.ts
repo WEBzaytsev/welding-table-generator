@@ -37,7 +37,7 @@ export const tableAssembly = (config: Config, parts: FabricationPart[]): TableAs
     const angle = xSign > 0 ? zSign > 0 ? 0 : -Math.PI / 2 : zSign > 0 ? Math.PI / 2 : Math.PI
     add(cornerPart, vector(x, -config.height + corner.thickness / 2, z), euler(Math.PI / 2, 0, angle), vector(xSign * config.length * 0.15, 0, zSign * config.width * 0.15))
     const inwardX = -xSign / Math.SQRT2, inwardZ = -zSign / Math.SQRT2
-    const jumperOffset = config.legProfileSize / Math.SQRT2 + jumper.thickness / 2
+    const jumperOffset = -corner.jumperSlotCenter * Math.SQRT2
     add(jumper, vector(x + inwardX * jumperOffset, -config.height + jumper.height / 2, z + inwardZ * jumperOffset), euler(0, Math.atan2(inwardX, inwardZ), 0), vector(inwardX * config.length * 0.15, -config.height * 2, inwardZ * config.width * 0.15))
     const parentIndex = add(mount, vector(x, -config.height - mount.thickness / 2, z), euler(Math.PI / 2, 0, angle), vector(xSign * config.length * 0.15, -config.height * 3, zSign * config.width * 0.15))
     tubes.push({ kind: 'tube', parentIndex, size: config.legProfileSize, length: corner.legTubeLength })
@@ -51,7 +51,8 @@ export const tableAssembly = (config: Config, parts: FabricationPart[]): TableAs
 
   if (corner) {
     const inward = -Math.SQRT1_2
-    const target = vector(corner.centerX + inward * (config.legProfileSize / Math.SQRT2 + corner.thickness / 2), -config.height / 2 + corner.jumperLength / 2, corner.centerZ + inward * (config.legProfileSize / Math.SQRT2 + corner.thickness / 2))
+    const jumperOffset = -corner.jumperSlotCenter * Math.SQRT2
+    const target = vector(corner.centerX + inward * jumperOffset, -config.height / 2 + corner.jumperLength / 2, corner.centerZ + inward * jumperOffset)
     return { plates, tubes, focus: { target, direction: vector(inward, -0.35, inward), distance: Math.max(corner.size * 2.5, config.legProfileSize * 5, 300) } }
   }
   return { plates, tubes }
