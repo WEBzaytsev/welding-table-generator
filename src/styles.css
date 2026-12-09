@@ -271,9 +271,15 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; padding: 0; accent-c
 .sheet-canvas { grid-column: 2; grid-row: 1; position: relative; min-width: 0; min-height: min-content; display: flex; flex-direction: column; container-type: inline-size; }
 .sheet-canvas > .assembly-viewport, .sheet-canvas > .drawing-viewport { flex: 1; height: auto; }
 .sheet-panel { grid-column: 1; grid-row: 1; min-width: 0; min-height: 0; overflow: auto; background: var(--surface); padding: 20px; border-right: 1px solid var(--border); }
-.sheet-panel header, .sheet-inspector header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sheet-panel header, .sheet-inspector header { display: grid; align-items: center; gap: 4px 8px; }
 .sheet-panel h3, .sheet-inspector h3 { margin: 0; font-size: 16px; }
 .nesting-status { font-size: 11px; color: var(--muted); }
+.nesting-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 4px; }
+.nesting-progress progress { appearance: none; width: 100%; height: 6px; overflow: hidden; border: 0; border-radius: 999px; background: var(--border); }
+.nesting-progress progress::-webkit-progress-bar { background: var(--border); }
+.nesting-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+.nesting-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+.nesting-progress output { min-width: 32px; color: var(--muted); font: 10px var(--mono); text-align: right; }
 .nesting-summary { font-size: 14px; font-weight: 500; color: var(--text); margin: 16px 0; }
 .nesting-summary[data-multiple='true'] { padding-left: 10px; border-left: 3px solid var(--error); }
 

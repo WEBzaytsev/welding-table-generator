@@ -3,6 +3,16 @@ export type SheetViewLabel = { fontSize: number; offset: number; band: number }
 export type SheetViewLayout = { bounds: { width: number; height: number }; gap: number; columns: number; positions: SheetViewPosition[]; label: SheetViewLabel }
 
 type SheetSize = { width: number; height: number }
+type SearchPhaseProgress = { completed: number; required: number }
+
+export const nestingProgressPercent = (done: boolean, phases?: Record<string, SearchPhaseProgress>) => {
+  if (done) return 100
+  if (!phases) return 0
+  const required = Object.values(phases).reduce((sum, phase) => sum + phase.required, 0)
+  if (required <= 0) return 0
+  const completed = Object.values(phases).reduce((sum, phase) => sum + Math.min(phase.completed, phase.required), 0)
+  return Math.min(99, Math.max(0, Math.round(completed / required * 100)))
+}
 
 export const sheetViewLabel = (sheet: SheetSize): SheetViewLabel => {
   const fontSize = Math.max(14, Math.min(sheet.width, sheet.height) * 0.035)

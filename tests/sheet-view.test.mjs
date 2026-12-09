@@ -48,3 +48,14 @@ test('fit summary distinguishes one configured sheet from a multi-sheet result',
   assert.equal(view.sheetCountLabel(5), '5 листов')
   assert.equal(view.partCountLabel(11), '11 деталей')
 })
+
+test('nesting progress reflects completed convergence work and reserves 100 percent for completion', () => {
+  const phases = {
+    seed: { completed: 12, required: 12 }, contour: { completed: 8, required: 8 },
+    fineAngle: { completed: 4, required: 8 }, elite: { completed: 0, required: 8 },
+  }
+  assert.equal(view.nestingProgressPercent(false), 0)
+  assert.equal(view.nestingProgressPercent(false, phases), 67)
+  assert.equal(view.nestingProgressPercent(false, Object.fromEntries(Object.entries(phases).map(([name, phase]) => [name, { ...phase, completed: phase.required + 20 }]))), 99)
+  assert.equal(view.nestingProgressPercent(true, phases), 100)
+})

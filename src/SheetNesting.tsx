@@ -8,7 +8,7 @@ import { drawingFeatures } from './drawingInteraction'
 import { deleteServerNesting, downloadNesting, pauseServerNesting, readNestingJob, resumeServerNesting, startNestingJob } from './serverApi'
 import type { NestingJobStatusDto } from './apiContracts'
 import { setToolSelectionCopies, toolLabels } from './tools/project'
-import { layoutSheetViews, nestingFitSummary, partCountLabel, sheetCountLabel } from './sheetView'
+import { layoutSheetViews, nestingFitSummary, nestingProgressPercent, partCountLabel, sheetCountLabel } from './sheetView'
 
 type SheetSettings = { length: number; width: number; edgeGap: number; partGap: number; copies: number }
 type Props = { config: Config; onChange: (patch: Partial<Config>) => void; onNotice: (message: string) => void }
@@ -80,6 +80,8 @@ export function TableSheetNesting({ config, onChange, onNotice }: Props) {
   const running = job?.status === 'running' || job?.status === 'pausing'
   const multipleSheets = (result?.sheets.length ?? 0) > 1
   const statusLabel = job?.status === 'running' ? 'Подбираем раскладку' : job?.status === 'pausing' ? 'Приостанавливаем' : job?.status === 'paused' ? 'Приостановлено' : job?.status === 'error' || error ? 'Не удалось подготовить' : job?.status === 'done' && complete ? multipleSheets ? `Нужно ${sheetCountLabel(result!.sheets.length)}` : 'Помещается на один лист' : job ? 'Не всё поместилось' : 'Подготавливаем'
+  const showProgress = !error && (!job || job.status === 'running' || job.status === 'pausing' || job.status === 'paused')
+  const progress = nestingProgressPercent(job?.status === 'done', run?.result.stats.phases)
   const resultSummary = error ? 'Повторите расчёт. Если ошибка сохраняется, измените параметры.' : result?.unplaced.length ? `Не поместилось деталей: ${result.unplaced.length}. Увеличьте лист или уменьшите количество.` : complete && result ? nestingFitSummary(result.sheets.length, result.placements.length, sheetSizeText) : 'Подбираем расположение деталей…'
   const change = (patch: Partial<Config>) => { setJob(null); onChange(patch) }
   const spacing = (field: 'sheetEdgeGap' | 'sheetPartGap', label: string) => <NumberField label={`${label} (${units})`} value={display(config[field], config.units, 2)} min={0} max={Number(display(1000, config.units, 2))} step={config.units === 'mm' ? 0.5 : 0.01} onValue={value => change({ [field]: Math.max(0, Math.min(1000, readDisplay(value, config.units))) })} />
@@ -95,7 +97,7 @@ export function TableSheetNesting({ config, onChange, onNotice }: Props) {
   const quantity = (id: string, copies: number) => change({ nestingTools: setToolSelectionCopies(config.nestingTools, id, copies) })
 
   const inspector = <>
-    <header>{wide && <h3 id="nesting-title">Раскладка на листах</h3>}<span className="nesting-status">{statusLabel}</span></header>
+    <header>{wide && <h3 id="nesting-title">Раскладка на листах</h3>}<span className="nesting-status">{statusLabel}</span>{showProgress && <div className="nesting-progress"><progress aria-label="Прогресс подбора раскладки" max={100} value={progress} /><output>{progress}%</output></div>}</header>
     <p className="nesting-summary" data-multiple={complete && multipleSheets || undefined} role="status">{resultSummary}</p>
     {error && <p role="alert" className="nesting-error" data-error-code={error.code}>{error.message}</p>}
     {config.nestingTools.length > 0 && <section className="nesting-tools"><h4>Инструменты в раскрое</h4><ul>{config.nestingTools.map(({ id, project }, index) => <li key={id}><div><strong>{toolLabels[project.tool]} № {index + 1}</strong><small>{display(project.size.length, config.units, 2)} × {display(project.size.width, config.units, 2)} {units}</small></div><NumberField label="Количество" value={project.copies} min={0} max={10} step={1} onValue={copies => quantity(id, copies)} /><button className="icon" aria-label={`Удалить ${toolLabels[project.tool]} № ${index + 1} из раскроя`} title="Удалить из раскроя" onClick={() => removeTool(id)}><Icon name="trash" size={16} /></button></li>)}</ul></section>}
