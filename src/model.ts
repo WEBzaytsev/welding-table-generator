@@ -5,6 +5,7 @@ export type Preset = 'D16' | 'D28' | 'Custom'
 export type Grid = 'square' | 'staggered'
 export type EngravingMode = 'through' | 'between'
 export type LegMountStyle = 'boltPattern' | 'cornerPlate'
+export type RibAccessHoleShape = 'circle' | 'roundedTriangle'
 export type PartName = 'top' | 'longSkirt' | 'shortSkirt' | 'longRib' | 'shortRib' | 'legCornerPlate' | 'legJumper' | 'legMountPlate'
 export type CustomHole = { id: string | number; part: PartName; x: number; y: number; d: number }
 export type RemovedHole = { id: string | number; part: PartName; x: number; y: number; r: number }
@@ -26,6 +27,7 @@ export type Config = {
   ribs: boolean
   ribSpacing: number
   ribAccessHoles: boolean
+  ribAccessHoleShape: RibAccessHoleShape
   ribAccessHoleDiameter: number
   thickness: number
   tabWidth: number
@@ -78,6 +80,7 @@ export const defaults: Config = {
   ribs: true,
   ribSpacing: 400,
   ribAccessHoles: false,
+  ribAccessHoleShape: 'circle',
   ribAccessHoleDiameter: 80,
   thickness: 8,
   tabWidth: 50,
@@ -150,7 +153,7 @@ export const readPart = (value: unknown): PartName | undefined =>
 export const readProjectPart = (value: unknown): PartName | undefined =>
   (Object.keys(projectParts) as PartName[]).find(part => projectParts[part] === value)
 
-export const tableProjectVersion = 3
+export const tableProjectVersion = 4
 
 export function projectConfig(config: Config): Record<string, unknown> {
   const project: Record<string, unknown> = { schemaVersion: tableProjectVersion }

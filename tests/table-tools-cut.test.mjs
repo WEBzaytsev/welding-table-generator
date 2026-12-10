@@ -46,7 +46,7 @@ test('selected tools preserve exact native geometry and independent quantities w
 test('current table schema round-trips stock-free selected tools and rejects retired Tool schemas', () => {
   const c = table({ nestingTools: [selection('ext', 'extension'), selection('bracket', 'cornerBracket', { copies: 3 }), selection('compact', 'compactExtension', { copies: 2 }), selection('vise', 'viseModule')] })
   const saved = model.projectConfig(c)
-  assert.equal(saved.schemaVersion, 3)
+  assert.equal(saved.schemaVersion, 4)
   assert.deepEqual(model.projectConfig(codec.parseTableProject(JSON.stringify(saved)).config), saved)
   assert.deepEqual(model.projectConfig(codec.parseTableProject(codec.tableProjectFromQuery(codec.tableProjectQuery(c))).config), saved)
   const v2 = { ...model.projectConfig(table()), schemaVersion: 2 }; delete v2.nestingTools

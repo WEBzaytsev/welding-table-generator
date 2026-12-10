@@ -13,11 +13,12 @@ const load = value => codec.parseTableProject(JSON.stringify(value))
 
 test('canonical table JSON and URL preserve exact fabrication data and omit retired/display fields', () => {
   const config = { ...model.defaults, ...model.presetValues.D28, preset: 'D28', grid: 'staggered', length: 1460.25, thickness: 8.1,
+    ribAccessHoleShape: 'roundedTriangle',
     customHoles: [{ id: 123, part: 'longSkirt', x: 18.12345, y: 20.98765, d: 10.5 }],
     removedHoles: ['top:-5.000:20.000', { id: 'old', part: 'shortSkirt', x: 25, y: 31, r: 8 }],
   }
   const project = model.projectConfig(config)
-  assert.equal(project.schemaVersion, 3)
+  assert.equal(project.schemaVersion, 4)
   for (const key of ['skirtHoleLayout', 'units', 'preset', 'exploded', 'showDimensions']) assert.equal(key in project, false)
   const result = load(project)
   assert.equal(result.kind, 'current')
@@ -30,8 +31,9 @@ test('canonical table JSON and URL preserve exact fabrication data and omit reti
 test('non-current and incomplete projects are rejected instead of entering a migration flow', () => {
   const missingVersion = saved(); delete missingVersion.schemaVersion
   const oldVersion = { ...saved(), schemaVersion: 2 }; delete oldVersion.nestingTools
+  const retiredVersion = { ...saved(), schemaVersion: 3 }; delete retiredVersion.ribAccessHoleShape
   const retiredField = { ...saved(), skirtHoleLayout: 'compact' }
-  for (const value of [missingVersion, oldVersion, retiredField]) assert.throws(() => load(value))
+  for (const value of [missingVersion, oldVersion, retiredVersion, retiredField]) assert.throws(() => load(value))
   assert.throws(() => codec.parseTableProject(codec.tableProjectFromQuery(new URLSearchParams({ length: '1450', width: '1150' }))))
 })
 
@@ -40,7 +42,7 @@ test('invalid JSON, future versions, unknown fields, coercions, aliases and dupl
   for (const [change, code] of [
     [{ schemaVersion: 99 }, 'unsupported-version'], [{ skirtHoleLayout: 'compact' }, 'unknown-field'],
     [{ length: '1500' }, 'invalid-field'], [{ enableRibs: 1 }, 'invalid-field'], [{ nestingCopies: 1.5 }, 'invalid-field'],
-    [{ height: 120 }, 'unknown-field'], [{ holePattern: 'hexagonal' }, 'invalid-field'],
+    [{ height: 120 }, 'unknown-field'], [{ holePattern: 'hexagonal' }, 'invalid-field'], [{ ribAccessHoleShape: 'square' }, 'invalid-field'],
     [{ customHoles: [{ id: 1, part: 'top', x: 0, y: 0, d: 10 }, { id: '1', part: 'top', x: 0, y: 0, d: 10 }] }, 'invalid-field'],
     [{ customHoles: [{ id: 1, part: 'unknown', x: 0, y: 0, d: 10 }] }, 'invalid-field'],
     [{ removedHoles: [{ id: 1, part: 'top', x: 0, y: 0, r: -1 }] }, 'invalid-field'],
@@ -82,7 +84,7 @@ test('invalid browser projects stay blocked until an explicit canonical reset', 
   const rejected = values.get('tableGenParams')
   assert.equal(JSON.parse(rejected).schemaVersion, 2)
   app.replaceStoredTableProject(storage, loaded.config)
-  assert.equal(JSON.parse(values.get('tableGenParams')).schemaVersion, 3)
+  assert.equal(JSON.parse(values.get('tableGenParams')).schemaVersion, 4)
   assert.equal(values.get('unrelated'), 'keep')
 
   const oldTool = JSON.stringify({ ...tools.defaultToolProject, version: 4 })

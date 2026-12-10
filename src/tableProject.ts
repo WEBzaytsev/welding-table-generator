@@ -103,6 +103,10 @@ export const parseTableProject = (text: string): TableProjectLoad => {
     if (value.legMountStyle === 'boltPattern' || value.legMountStyle === 'cornerPlate') config.legMountStyle = value.legMountStyle
     else return invalid('legMountStyle', 'неизвестный способ крепления')
   }
+  if (value.ribAccessHoleShape !== undefined) {
+    if (value.ribAccessHoleShape === 'circle' || value.ribAccessHoleShape === 'roundedTriangle') config.ribAccessHoleShape = value.ribAccessHoleShape
+    else return invalid('ribAccessHoleShape', 'неизвестная форма отверстия доступа')
+  }
   if (value.customHoles !== undefined) config.customHoles = customHoles(value.customHoles)
   if (value.removedHoles !== undefined) config.removedHoles = removedHoles(value.removedHoles)
   if (value.nestingTools !== undefined) {

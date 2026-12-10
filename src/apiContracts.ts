@@ -39,7 +39,7 @@ export type TablePreviewDto = {
   summary: FabricationEstimateDto
   assembly: TableAssemblyDto
   cornerPlate: null | { size: number; thickness: number; holeDiameter: number; holeSpacing: number; jumperLength: number; jumperWidth: number; jumperTabWidth: number; legTubeLength: number }
-  ribAccess: null | { valid: boolean; maxDiameter: number; web: number }
+  ribAccess: null | { valid: boolean; maxSize: number; web: number }
   engravings: Record<string, EngravingLine[]>
   error: ApiError | null
 }

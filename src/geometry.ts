@@ -295,6 +295,52 @@ const relievedPolygon = (vertices: Point[], c: Config, radiusCap?: (vertex: Poin
   return result
 }
 
+const roundedPolygon = (vertices: Point[], radius: number): Contour => {
+  const clockwise = vertices.reduce((area, vertex, index) => {
+    const next = vertices[(index + 1) % vertices.length]
+    return area + vertex.x * next.y - next.x * vertex.y
+  }, 0) < 0
+  const corners = vertices.map((vertex, index) => {
+    const previous = vertices[(index + vertices.length - 1) % vertices.length]
+    const next = vertices[(index + 1) % vertices.length]
+    const beforeLength = distance(vertex, previous), afterLength = distance(vertex, next)
+    const beforeUnit = point((previous.x - vertex.x) / beforeLength, (previous.y - vertex.y) / beforeLength)
+    const afterUnit = point((next.x - vertex.x) / afterLength, (next.y - vertex.y) / afterLength)
+    const halfAngle = Math.acos(Math.max(-1, Math.min(1, beforeUnit.x * afterUnit.x + beforeUnit.y * afterUnit.y))) / 2
+    const tangent = Math.min(radius / Math.tan(halfAngle), beforeLength / 2, afterLength / 2)
+    const cornerRadius = tangent * Math.tan(halfAngle)
+    const bisectorLength = Math.hypot(beforeUnit.x + afterUnit.x, beforeUnit.y + afterUnit.y)
+    const centerDistance = cornerRadius / Math.sin(halfAngle)
+    return {
+      center: point(vertex.x + (beforeUnit.x + afterUnit.x) / bisectorLength * centerDistance, vertex.y + (beforeUnit.y + afterUnit.y) / bisectorLength * centerDistance),
+      before: point(vertex.x + beforeUnit.x * tangent, vertex.y + beforeUnit.y * tangent),
+      after: point(vertex.x + afterUnit.x * tangent, vertex.y + afterUnit.y * tangent),
+      radius: cornerRadius,
+    }
+  })
+  return corners.flatMap((corner, index) => {
+    const previous = corners[(index + corners.length - 1) % corners.length]
+    return [
+      line(previous.after, corner.before),
+      {
+        type: 'arc' as const, center: corner.center, radius: corner.radius,
+        start: Math.atan2(corner.before.y - corner.center.y, corner.before.x - corner.center.x) * 180 / Math.PI,
+        end: Math.atan2(corner.after.y - corner.center.y, corner.after.x - corner.center.x) * 180 / Math.PI,
+        clockwise,
+      },
+    ]
+  })
+}
+
+const ribAccessTriangle = (x: number, y: number, size: number, up: boolean) => {
+  const halfWidth = size / 2, halfHeight = size * 0.75 / 2, direction = up ? 1 : -1
+  return roundedPolygon([
+    point(x - halfWidth, y - direction * halfHeight),
+    point(x, y + direction * halfHeight),
+    point(x + halfWidth, y - direction * halfHeight),
+  ], size * 0.1)
+}
+
 const topEdgeCenters = (span: number, c: Config, shortSide = false) => {
   if (!Number.isFinite(c.tabWidth) || c.tabWidth <= 0) throw new FabricationError('tab-width', 'Ширина установочных шипов должна быть положительной.')
   const inset = 80 + (shortSide ? c.thickness : 0)
@@ -436,9 +482,11 @@ export const ribAccessHoleSpec = (c: Config) => {
   }
   const longRib = segments(c.length, positions.short)
   const shortRib = segments(c.width, positions.long)
-  const maxDiameter = Math.max(0, Math.min(c.height - 2 * c.thickness, ...[...longRib, ...shortRib].map(s => s.width)) - 2 * web)
-  const valid = Number.isFinite(c.ribAccessHoleDiameter) && c.ribAccessHoleDiameter > 0 && c.ribAccessHoleDiameter <= maxDiameter
-  return { longRib, shortRib, web, maxDiameter, diameter: c.ribAccessHoleDiameter, valid }
+  const horizontal = Math.min(...[...longRib, ...shortRib].map(segment => segment.width)) - 2 * web
+  const vertical = c.height - 2 * c.thickness - 2 * web
+  const maxSize = Math.max(0, Math.min(horizontal, vertical / (c.ribAccessHoleShape === 'roundedTriangle' ? 0.75 : 1)))
+  const valid = Number.isFinite(c.ribAccessHoleDiameter) && c.ribAccessHoleDiameter > 0 && c.ribAccessHoleDiameter <= maxSize
+  return { longRib, shortRib, web, maxSize, size: c.ribAccessHoleDiameter, valid }
 }
 
 export const fabricationError = (c: Config, preparedParts?: Part[]): FabricationError | undefined => {
@@ -461,7 +509,7 @@ export const fabricationError = (c: Config, preparedParts?: Part[]): Fabrication
     return new FabricationError('cut-clearance', 'Между соединениями рамы не помещается установочный шип. Перед изготовлением уменьшите ширину шипа или измените шаг рёбер.')
   if (c.legMounts && c.legMountStyle === 'cornerPlate' && !legCornerPlateSpec(c)) return new FabricationError('leg-plates', 'Крепления ножек не помещаются в раме. Измените размеры креплений или стола.')
   const access = ribAccessHoleSpec(c)
-  if (access && !access.valid) return new FabricationError('rib-access', `Отверстия в рёбрах не помещаются. Максимальный диаметр — ${access.maxDiameter.toFixed(2)} мм. Уменьшите диаметр.`, { maximum: access.maxDiameter })
+  if (access && !access.valid) return new FabricationError('rib-access', `Отверстия в рёбрах не помещаются. Максимальный размер — ${access.maxSize.toFixed(2)} мм. Уменьшите размер.`, { maximum: access.maxSize })
   const parts = preparedParts ?? makeParts(c)
   // No manufacturing cut may touch or cross the outline, including its tab notches.
   for (const part of parts) if (!internalCutsInsideOuter(part, minimumHoleWeb))
@@ -695,9 +743,11 @@ export const makeParts = (c: Config): Part[] => {
       }
     }
     const accessHoles: Hole[] = []
-    if (access?.valid && (item.name === 'longRib' || item.name === 'shortRib')) {
-      for (const center of access[item.name]) pushHole(accessHoles, item.name, center.x, center.y, access.diameter, 'access')
-    }
+    const accessCuts = access?.valid && c.ribAccessHoleShape === 'roundedTriangle' && (item.name === 'longRib' || item.name === 'shortRib')
+      ? access[item.name].map((center, index) => ribAccessTriangle(center.x, center.y, access.size, index % 2 === 0))
+      : []
+    if (access?.valid && c.ribAccessHoleShape === 'circle' && (item.name === 'longRib' || item.name === 'shortRib'))
+      for (const center of access[item.name]) pushHole(accessHoles, item.name, center.x, center.y, access.size, 'access')
     return {
       name: item.name,
       width: item.width,
@@ -719,7 +769,7 @@ export const makeParts = (c: Config): Part[] => {
         return Math.hypot(dx, hole.y) >= lifting.radius + hole.d / 2 + minimumHoleWeb
       }),
       slots: slots.map(({ x, y, width, height }) => ({ x, y, width, height })),
-      contours: [item.outline, ...slots.map(itemSlot => itemSlot.contour), ...(lifting && item.name === 'longSkirt' ? [lifting.contour] : [])],
+      contours: [item.outline, ...slots.map(itemSlot => itemSlot.contour), ...(lifting && item.name === 'longSkirt' ? [lifting.contour] : []), ...accessCuts],
     }
   })
 }
@@ -798,7 +848,11 @@ export const engravingLines = (part: Part, c: Config): EngravingLine[] => {
         to: point(origin.x + index * height + x2 * unit, origin.y + y2 * unit),
       })
     }
-    lines.push(...part.holes.reduce((marks, hole) => marks.flatMap(mark => clipEngravingAroundHole(mark, hole)), nameLines))
+    const access = ribAccessHoleSpec(c)
+    const accessClearance: Hole[] = access?.valid && c.ribAccessHoleShape === 'roundedTriangle' && (part.name === 'longRib' || part.name === 'shortRib')
+      ? access[part.name].map((center, index) => ({ ...center, id: `access-clearance:${index}`, d: access.size, kind: 'access' }))
+      : []
+    lines.push(...[...part.holes, ...accessClearance].reduce((marks, hole) => marks.flatMap(mark => clipEngravingAroundHole(mark, hole)), nameLines))
   }
   return lines
 }

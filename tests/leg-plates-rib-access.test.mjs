@@ -143,7 +143,7 @@ test('every rib bay has one circle with native clearance from the entire mating 
     { height: 150, thickness: 8, ribAccessHoleDiameter: 80 },
     { height: 200, thickness: 12, ribSpacing: 600, ribAccessHoleDiameter: 100 },
   ]) for (const dogBones of [false, true]) {
-    const c = config({ ...values, tabWidth: Math.min(30, Math.floor((values.height - values.thickness) / 2) - 5), legMounts: false, ribAccessHoles: true, dogBones, dogBoneDiameter: 5, clearance: 2.5 })
+    const c = config({ ...values, tabWidth: Math.min(30, Math.floor((values.height - values.thickness) / 2) - 5), legMounts: false, ribAccessHoles: true, ribAccessHoleShape: 'circle', dogBones, dogBoneDiameter: 5, clearance: 2.5 })
     const spec = geometry.ribAccessHoleSpec(c)
     assert.ok(spec.valid, JSON.stringify({ values, dogBones, spec }))
     const frame = geometry.framePositions(c)
@@ -169,6 +169,49 @@ test('every rib bay has one circle with native clearance from the entire mating 
       })
     }
   }
+})
+
+test('rounded triangle access cuts alternate by bay and remain canonical contours', () => {
+  const c = config({ legMounts: false, ribAccessHoles: true, ribAccessHoleShape: 'roundedTriangle', ribAccessHoleDiameter: 80, dogBones: false, nameMarking: true })
+  const spec = geometry.ribAccessHoleSpec(c)
+  const plain = geometry.makeParts({ ...c, ribAccessHoles: false })
+  const parts = geometry.makeParts(c).filter(part => part.name.endsWith('Rib'))
+  assert.ok(spec.valid)
+
+  let removedArea = 0, addedCut = 0
+  for (const part of parts) {
+    const plainPart = plain.find(candidate => candidate.name === part.name)
+    const cuts = part.contours.slice(plainPart.contours.length)
+    assert.equal(part.holes.length, 0)
+    assert.equal(cuts.length, spec[part.name].length)
+    cuts.forEach((cut, index) => {
+      assert.equal(cut.filter(segment => segment.type === 'line').length, 3)
+      const arcs = cut.filter(segment => segment.type === 'arc')
+      assert.equal(arcs.length, 3)
+      arcs.forEach(arc => near(arc.radius, c.ribAccessHoleDiameter * 0.1))
+      const bounds = native.nativeContourBounds(cut)
+      assert.ok(bounds.maxX - bounds.minX <= c.ribAccessHoleDiameter + 1e-7)
+      assert.ok(bounds.maxY - bounds.minY <= c.ribAccessHoleDiameter * 0.75 + 1e-7)
+      near((bounds.minX + bounds.maxX) / 2, spec[part.name][index].x)
+      const base = cut.find(segment => segment.type === 'line' && Math.abs(segment.from.y - segment.to.y) < 1e-7)
+      assert.ok(base)
+      assert.equal(base.from.y < 0, index % 2 === 0)
+      assert.ok(native.nativeContourDistance(part.contours[0], cut) >= spec.web - 1e-7)
+      removedArea += Math.abs(geometry.signedContourArea(cut)) * part.count
+      addedCut += geometry.contourLength(cut) * part.count
+    })
+    const entities = parse(dxf.dxfForPart(part, c)).entities
+    const plainEntities = parse(dxf.dxfForPart(plainPart, { ...c, ribAccessHoles: false })).entities
+    assert.equal(entities.filter(entity => entity.type === 'LINE').length - plainEntities.filter(entity => entity.type === 'LINE').length, cuts.length * 3)
+    assert.equal(entities.filter(entity => entity.type === 'ARC').length - plainEntities.filter(entity => entity.type === 'ARC').length, cuts.length * 3)
+  }
+
+  const withCuts = geometry.totals(c), without = geometry.totals({ ...c, ribAccessHoles: false })
+  near(without.kg - withCuts.kg, removedArea * c.thickness * 7.85e-6)
+  near(withCuts.cut - without.cut, addedCut / 1000)
+  assert.equal(withCuts.holes, without.holes)
+  assert.deepEqual(settings.nestingParts(c).filter(part => part.name.endsWith('Rib')).map(part => part.contours), parts.map(part => part.contours))
+  assert.equal(JSON.parse(JSON.stringify(model.projectConfig(c))).ribAccessHoleShape, 'roundedTriangle')
 })
 
 test('access holes update material, cutting, markings and serialized settings without changing disabled geometry', () => {
@@ -202,20 +245,22 @@ test('invalid corner mounting geometry cannot silently omit the leg plates from 
 })
 
 test('oversize access holes fail closed in every fabrication export path', async () => {
-  const good = config({ ribAccessHoles: true })
-  const max = geometry.ribAccessHoleSpec(good).maxDiameter
-  const fitting = { ...good, ribAccessHoleDiameter: max }
-  assert.equal(geometry.fabricationError(fitting), undefined)
-  for (const bad of [max + 0.001, 0, -1, Infinity, NaN]) {
-    const c = { ...good, ribAccessHoleDiameter: bad }
-    assert.equal(geometry.fabricationError(c)?.code, 'rib-access')
-    const part = geometry.makeParts(good)[0]
-    assert.throws(() => dxf.dxfForPart(part, c), /не помещаются/)
-    assert.throws(() => dxf.fullDxf(c), /не помещаются/)
-    assert.throws(() => dxf.dxfForNestedSheet(c, []), /не помещаются/)
-    assert.throws(() => settings.nestingParts(c), /не помещаются/)
-    assert.equal(dxf.validateNestedExport(c, {}), false)
-    assert.throws(() => dxf.nestedArchive(c, {}), /Раскладка изменилась/)
-    await assert.rejects(dxf.downloadZip(c), /не помещаются/)
+  for (const ribAccessHoleShape of ['circle', 'roundedTriangle']) {
+    const good = config({ ribAccessHoles: true, ribAccessHoleShape })
+    const max = geometry.ribAccessHoleSpec(good).maxSize
+    const fitting = { ...good, ribAccessHoleDiameter: max }
+    assert.equal(geometry.fabricationError(fitting), undefined)
+    for (const bad of [max + 0.001, 0, -1, Infinity, NaN]) {
+      const c = { ...good, ribAccessHoleDiameter: bad }
+      assert.equal(geometry.fabricationError(c)?.code, 'rib-access')
+      const part = geometry.makeParts(good)[0]
+      assert.throws(() => dxf.dxfForPart(part, c), /не помещаются/)
+      assert.throws(() => dxf.fullDxf(c), /не помещаются/)
+      assert.throws(() => dxf.dxfForNestedSheet(c, []), /не помещаются/)
+      assert.throws(() => settings.nestingParts(c), /не помещаются/)
+      assert.equal(dxf.validateNestedExport(c, {}), false)
+      assert.throws(() => dxf.nestedArchive(c, {}), /Раскладка изменилась/)
+      await assert.rejects(dxf.downloadZip(c), /не помещаются/)
+    }
   }
 })
