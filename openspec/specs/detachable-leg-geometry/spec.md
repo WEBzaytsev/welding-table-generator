@@ -40,8 +40,14 @@ The system SHALL place the upper support-jumper slot and matching jumper indepen
 
 #### Scenario: Preferred jumper position conflicts with a bolt hole
 - **WHEN** the existing preferred jumper position would collide with a bolt hole
-- **THEN** the system selects a safe supported position for both the slot and jumper
+- **THEN** the system selects the closest safe supported position instead of moving the jumper to the plate centre
+- **AND** the slot preserves every upper-plate bolt hole and required material web
 - **AND** 2D parts, 3D assembly, nesting, and DXF exports use that same position
+
+#### Scenario: Nearby tabletop fixture hole can remain open
+- **WHEN** the support jumper can move along its supported diagonal to clear both the corner-plate interface and tabletop fixture holes
+- **THEN** the system uses the position nearest to the preferred inner-corner position that does not overlap a tabletop fixture bore
+- **AND** the standard 150 mm plate, 80 mm tube, 100 mm bolt square, and D16/50 square grid retain an open fixture hole above the jumper
 
 #### Scenario: No safe jumper position exists
 - **WHEN** no supported jumper position can preserve the required webs and plate boundaries

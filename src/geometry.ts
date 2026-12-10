@@ -141,21 +141,112 @@ export const legCornerPlateSpec = (c: Config): LegCornerPlateSpec | undefined =>
     && weldReliefLand >= minimumEdgeWeb + reliefRadius
     && holeSpacing / 2 + holeDiameter / 2 + minimumEdgeWeb + reliefRadius <= size / 2 - weldReliefDepth
   const jumperSlotExtent = (jumperSlotLength + jumperSlotWidth) / (2 * Math.SQRT2)
+  const jumperSlotCenterLimit = size / 2 - notchDepth - jumperSlotExtent - minimumEdgeWeb - reliefRadius
   const jumperSlotFitsPlate = (center: number) =>
-    Math.abs(center) + jumperSlotExtent + minimumEdgeWeb + reliefRadius <= size / 2 - notchDepth
+    Math.abs(center) <= jumperSlotCenterLimit + epsilon
+  const rectangleCircleGap = (tangent: number, normal: number, length: number, width: number) => Math.hypot(
+    Math.max(Math.abs(tangent) - length / 2, 0),
+    Math.max(Math.abs(normal) - width / 2, 0),
+  )
   const holesClearJumperSlotAt = (center: number) => [-holeSpacing / 2, holeSpacing / 2].every(x =>
     [-holeSpacing / 2, holeSpacing / 2].every(y => {
       const dx = x - center
       const dy = y - center
-      const tangent = (dx - dy) * Math.SQRT1_2
-      const normal = (dx + dy) * Math.SQRT1_2
-      const gapX = Math.max(Math.abs(tangent) - jumperSlotLength / 2, 0)
-      const gapY = Math.max(Math.abs(normal) - jumperSlotWidth / 2, 0)
-      return Math.hypot(gapX, gapY) >= holeDiameter / 2 + minimumEdgeWeb + reliefRadius
+      return rectangleCircleGap(
+        (dx - dy) * Math.SQRT1_2,
+        (dx + dy) * Math.SQRT1_2,
+        jumperSlotLength,
+        jumperSlotWidth,
+      ) >= holeDiameter / 2 + minimumEdgeWeb + reliefRadius - epsilon
     }),
   )
-  const jumperSlotCenter = [preferredJumperSlotCenter, 0]
-    .find(center => jumperSlotFitsPlate(center) && holesClearJumperSlotAt(center)) ?? Number.NaN
+  const topHoles: Array<Point & { d: number; id: string }> = [
+    ...fixtureGridPoints(c.length, c.width, c).map(position => ({
+      x: position.x - c.length / 2,
+      y: position.y - c.width / 2,
+      d: c.holeDiameter,
+      id: key('top', position.x - c.length / 2, position.y - c.width / 2),
+    })),
+    ...c.customHoles.filter(hole => hole.part === 'top').map(hole => ({
+      x: hole.x, y: hole.y, d: hole.d, id: `custom:${String(hole.id)}`,
+    })),
+  ].filter(hole => !c.removedHoles.some(removed => typeof removed === 'string'
+    ? removed === hole.id
+    : removed.part === 'top' && Math.abs(removed.x - hole.x) < 0.001
+      && Math.abs(removed.y - hole.y) < 0.001 && Math.abs(removed.r - hole.d / 2) < 0.001))
+    .filter(hole => {
+      const reach = size / 2 + (jumperWidth + thickness) / 2 + hole.d / 2
+      return Math.abs(Math.abs(hole.x) - centerX) <= reach && Math.abs(Math.abs(hole.y) - centerZ) <= reach
+    })
+  const jumperClearsTopHolesAt = (center: number) => {
+    const offset = -center * Math.SQRT2
+    return [-1, 1].every(xSign => [-1, 1].every(zSign => {
+      const inwardX = -xSign * Math.SQRT1_2
+      const inwardZ = -zSign * Math.SQRT1_2
+      const tangentX = -inwardZ
+      const tangentZ = inwardX
+      const jumperX = xSign * centerX + inwardX * offset
+      const jumperZ = zSign * centerZ + inwardZ * offset
+      return topHoles.every(hole => {
+        const dx = hole.x - jumperX
+        const dz = hole.y - jumperZ
+        return rectangleCircleGap(
+          dx * tangentX + dz * tangentZ,
+          dx * inwardX + dz * inwardZ,
+          jumperWidth,
+          thickness,
+        ) >= hole.d / 2 - epsilon
+      })
+    }))
+  }
+  const candidateCenters = [preferredJumperSlotCenter, -jumperSlotCenterLimit, 0]
+  const addCircleBoundaryCenters = (
+    normal: number,
+    tangent: number,
+    rectangleLength: number,
+    rectangleWidth: number,
+    clearance: number,
+  ) => {
+    const tangentGap = Math.max(Math.abs(tangent) - rectangleLength / 2, 0)
+    if (tangentGap >= clearance - epsilon) return
+    const normalMargin = rectangleWidth / 2 + Math.sqrt(Math.max(0, clearance ** 2 - tangentGap ** 2))
+    candidateCenters.push((normal - normalMargin) * Math.SQRT1_2, (normal + normalMargin) * Math.SQRT1_2)
+  }
+  for (const x of [-holeSpacing / 2, holeSpacing / 2]) for (const y of [-holeSpacing / 2, holeSpacing / 2]) {
+    addCircleBoundaryCenters(
+      (x + y) * Math.SQRT1_2,
+      (x - y) * Math.SQRT1_2,
+      jumperSlotLength,
+      jumperSlotWidth,
+      holeDiameter / 2 + minimumEdgeWeb + reliefRadius,
+    )
+  }
+  for (const xSign of [-1, 1]) for (const zSign of [-1, 1]) {
+    const outwardX = xSign * Math.SQRT1_2
+    const outwardZ = zSign * Math.SQRT1_2
+    const tangentX = -outwardZ
+    const tangentZ = outwardX
+    const plateX = xSign * centerX
+    const plateZ = zSign * centerZ
+    for (const hole of topHoles) {
+      const dx = hole.x - plateX
+      const dz = hole.y - plateZ
+      addCircleBoundaryCenters(
+        dx * outwardX + dz * outwardZ,
+        dx * tangentX + dz * tangentZ,
+        jumperWidth,
+        thickness,
+        hole.d / 2,
+      )
+    }
+  }
+  const supportedCenters = candidateCenters
+    .filter(center => Number.isFinite(center) && center >= -jumperSlotCenterLimit - epsilon && center <= epsilon)
+    .sort((a, b) => Math.abs(a - preferredJumperSlotCenter) - Math.abs(b - preferredJumperSlotCenter) || a - b)
+  const jumperSlotCenter = supportedCenters
+    .find(center => jumperSlotFitsPlate(center) && holesClearJumperSlotAt(center) && jumperClearsTopHolesAt(center))
+    ?? supportedCenters.find(center => jumperSlotFitsPlate(center) && holesClearJumperSlotAt(center))
+    ?? Number.NaN
   const jumperFits = jumperTabWidth > 0
     && jumperTabWidth + 2 * (minimumEdgeWeb + reliefRadius) <= jumperWidth
     && jumperLength - jumperTabDepth >= minimumEdgeWeb

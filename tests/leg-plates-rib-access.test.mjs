@@ -76,7 +76,22 @@ test('welded 80 mm tube uses true bolt clearance and an independent upper jumper
   })
   const spec = geometry.legCornerPlateSpec(c)
   assert.ok(spec)
-  near(spec.jumperSlotCenter, 0)
+  const preferredJumperSlotCenter = -(c.legProfileSize / 2 + c.thickness / (2 * Math.SQRT2))
+  assert.ok(spec.jumperSlotCenter > preferredJumperSlotCenter)
+  assert.ok(spec.jumperSlotCenter < 0)
+  const slotCircleGap = (center, x, y) => {
+    const dx = x - center, dy = y - center
+    const tangent = (dx - dy) * Math.SQRT1_2
+    const normal = (dx + dy) * Math.SQRT1_2
+    return Math.hypot(
+      Math.max(Math.abs(tangent) - spec.jumperSlotLength / 2, 0),
+      Math.max(Math.abs(normal) - spec.jumperSlotWidth / 2, 0),
+    )
+  }
+  const requiredMountGap = c.legPlateHoleDiameter / 2 + 5 + c.dogBoneDiameter / 2
+  const nearestMountGap = center => Math.min(...[-50, 50].flatMap(x => [-50, 50].map(y => slotCircleGap(center, x, y))))
+  near(nearestMountGap(spec.jumperSlotCenter), requiredMountGap)
+  assert.ok(nearestMountGap(spec.jumperSlotCenter - 0.001) < requiredMountGap)
   assert.equal(geometry.fabricationError(c), undefined)
 
   const tubeCornerToHoleEdge = Math.hypot(
@@ -105,6 +120,26 @@ test('welded 80 mm tube uses true bolt clearance and an independent upper jumper
     Math.hypot(jumpers[index].position[0] - corner.position[0], jumpers[index].position[2] - corner.position[2]),
     -spec.jumperSlotCenter * Math.SQRT2,
   ))
+  const topHoles = geometry.fixtureGridPoints(c.length, c.width, c).map(hole => ({
+    x: hole.x - c.length / 2,
+    z: hole.y - c.width / 2,
+  }))
+  corners.forEach((corner, index) => {
+    const jumper = jumpers[index]
+    const offsetX = jumper.position[0] - corner.position[0]
+    const offsetZ = jumper.position[2] - corner.position[2]
+    const offset = Math.hypot(offsetX, offsetZ)
+    const normalX = offsetX / offset, normalZ = offsetZ / offset
+    const tangentX = -normalZ, tangentZ = normalX
+    for (const hole of topHoles) {
+      const dx = hole.x - jumper.position[0], dz = hole.z - jumper.position[2]
+      const gap = Math.hypot(
+        Math.max(Math.abs(dx * tangentX + dz * tangentZ) - spec.jumperWidth / 2, 0),
+        Math.max(Math.abs(dx * normalX + dz * normalZ) - c.thickness / 2, 0),
+      )
+      assert.ok(gap >= c.holeDiameter / 2 - 1e-7, `jumper ${index} blocks top hole ${hole.x},${hole.z}`)
+    }
+  })
 
   const preserved = config({ ...c, legProfileSize: 60 })
   near(
