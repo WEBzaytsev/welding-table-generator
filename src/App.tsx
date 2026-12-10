@@ -16,7 +16,7 @@ import {
   type CustomHole,
   type PartName,
 } from './model'
-import type { Hole } from './geometry'
+import { ribAccessHoleSpec, type Hole } from './geometry'
 import { TableSheetNesting } from './SheetNesting'
 import { Icon } from './Icon'
 import { NumberInput } from './NumberInput'
@@ -243,9 +243,12 @@ export default function App() {
               {slider('ribSpacing', `Шаг рёбер (${unitLabel})`, 200, 600, 50)}
               {toggle('ribAccessHoles', 'Отверстия доступа в рёбрах')}
               {config.ribAccessHoles && <>
-                <div className="grid-buttons"><button className={config.ribAccessHoleShape === 'circle' ? 'active' : ''} onClick={() => patch('ribAccessHoleShape', 'circle')}>Круглые</button><button className={config.ribAccessHoleShape === 'roundedTriangle' ? 'active' : ''} onClick={() => patch('ribAccessHoleShape', 'roundedTriangle')}>Скруглённые треугольные</button></div>
+                <div className="grid-buttons"><button className={config.ribAccessHoleShape === 'circle' ? 'active' : ''} onClick={() => patch('ribAccessHoleShape', 'circle')}>Круглые</button><button className={config.ribAccessHoleShape === 'roundedTriangle' ? 'active' : ''} onClick={() => {
+                  const next = { ...config, ribAccessHoleShape: 'roundedTriangle' as const }
+                  applyTableConfig({ ...next, ribAccessHoleDiameter: Math.min(next.ribAccessHoleDiameter, ribAccessHoleSpec(next)?.maxSize ?? next.ribAccessHoleDiameter) })
+                }}>Скруглённые треугольные</button></div>
                 <div className="fields">{numericInput('ribAccessHoleDiameter', `${config.ribAccessHoleShape === 'circle' ? 'Диаметр' : 'Ширина'} отверстия доступа (${unitLabel})`, 1, 1000, 5)}<label className="field"><span>Максимум для этой рамы</span><output>{numberLabel(ribAccess?.maxSize ?? 0, 2)} {unitLabel}</output></label></div>
-                <p>По одному отверстию в каждом пролёте. Минимальная перемычка: {numberLabel(ribAccess?.web ?? 0, 2)} {unitLabel}. Расчёт не определяет допустимую нагрузку.</p>
+                <p>{config.ribAccessHoleShape === 'circle' ? 'По одному круглому отверстию' : 'По два треугольных отверстия'} в каждом пролёте. Для треугольников сохраняется не менее 75% высоты сечения в ослабленном месте. Расчёт не определяет допустимую нагрузку.</p>
               </>}
             </div>}
           </ParameterGroup>

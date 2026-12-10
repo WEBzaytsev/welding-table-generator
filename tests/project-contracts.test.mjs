@@ -18,6 +18,7 @@ test('current table projects round-trip without silently changing fabrication se
     grid: 'staggered',
     ribAccessHoles: true,
     ribAccessHoleShape: 'roundedTriangle',
+    ribAccessHoleDiameter: 60,
     nameMarking: true,
   }
   const encoded = model.projectConfig(source)
@@ -31,6 +32,7 @@ test('table project parsing rejects unknown, missing, malformed, and unsupported
     [{ ...valid, futureSetting: true }, 'unknown-field'],
     [Object.fromEntries(Object.entries(valid).filter(([key]) => key !== 'length')), 'missing-field'],
     [{ ...valid, schemaVersion: model.tableProjectVersion + 1 }, 'unsupported-version'],
+    [{ ...valid, schemaVersion: 4 }, 'unsupported-version'],
     [{ ...valid, length: '2000' }, 'invalid-field'],
     [{ ...valid, ribAccessHoleShape: 'hexagon' }, 'invalid-field'],
   ]

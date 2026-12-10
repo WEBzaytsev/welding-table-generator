@@ -25,6 +25,10 @@ const densityKgPerMm3 = 7.85e-6
 const minimumHoleWeb = 3
 const mountHoleWeb = 7
 const legPlateMinimumWeb = 5
+const ribAccessTriangleHeightRatio = 0.75
+const ribAccessTriangleRadiusRatio = 0.15
+const ribAccessTriangleGapRatio = 1
+const ribAccessMinimumNetSection = 0.75
 const epsilon = 1e-6
 const point = (x: number, y: number): Point => ({ x, y })
 const key = (part: PartName, x: number, y: number) => `${part}:${x.toFixed(3)}:${y.toFixed(3)}`
@@ -424,12 +428,12 @@ const roundedPolygon = (vertices: Point[], radius: number): Contour => {
 }
 
 const ribAccessTriangle = (x: number, y: number, size: number, up: boolean) => {
-  const halfWidth = size / 2, halfHeight = size * 0.75 / 2, direction = up ? 1 : -1
+  const halfWidth = size / 2, halfHeight = size * ribAccessTriangleHeightRatio / 2, direction = up ? 1 : -1
   return roundedPolygon([
     point(x - halfWidth, y - direction * halfHeight),
     point(x, y + direction * halfHeight),
     point(x + halfWidth, y - direction * halfHeight),
-  ], size * 0.1)
+  ], size * ribAccessTriangleRadiusRatio)
 }
 
 const topEdgeCenters = (span: number, c: Config, shortSide = false) => {
@@ -571,12 +575,20 @@ export const ribAccessHoleSpec = (c: Config) => {
       return { x: (left + right) / 2, y: 0, width: right - left }
     })
   }
-  const longRib = segments(c.length, positions.short)
-  const shortRib = segments(c.width, positions.long)
-  const horizontal = Math.min(...[...longRib, ...shortRib].map(segment => segment.width)) - 2 * web
+  const longRibBays = segments(c.length, positions.short)
+  const shortRibBays = segments(c.width, positions.long)
+  const triangles = c.ribAccessHoleShape === 'roundedTriangle'
+  const minimumBayWidth = Math.min(...[...longRibBays, ...shortRibBays].map(segment => segment.width))
+  const sectionHeight = c.height - 2 * c.thickness
+  const horizontal = triangles ? (minimumBayWidth - 2 * Math.max(web, 2 * c.thickness)) / (2 + ribAccessTriangleGapRatio) : minimumBayWidth - 2 * web
   const vertical = c.height - 2 * c.thickness - 2 * web
-  const maxSize = Math.max(0, Math.min(horizontal, vertical / (c.ribAccessHoleShape === 'roundedTriangle' ? 0.75 : 1)))
+  const maxSize = Math.max(0, Math.min(horizontal, vertical / (triangles ? ribAccessTriangleHeightRatio : 1), triangles ? sectionHeight * (1 - ribAccessMinimumNetSection) / ribAccessTriangleHeightRatio : Infinity))
   const valid = Number.isFinite(c.ribAccessHoleDiameter) && c.ribAccessHoleDiameter > 0 && c.ribAccessHoleDiameter <= maxSize
+  const openings = (bays: Array<{ x: number; y: number; width: number }>) => triangles
+    ? bays.flatMap(bay => [-1, 1].map(side => ({ ...bay, x: bay.x + side * c.ribAccessHoleDiameter * (1 + ribAccessTriangleGapRatio) / 2 })))
+    : bays
+  const longRib = openings(longRibBays)
+  const shortRib = openings(shortRibBays)
   return { longRib, shortRib, web, maxSize, size: c.ribAccessHoleDiameter, valid }
 }
 

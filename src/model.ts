@@ -153,7 +153,7 @@ export const readPart = (value: unknown): PartName | undefined =>
 export const readProjectPart = (value: unknown): PartName | undefined =>
   (Object.keys(projectParts) as PartName[]).find(part => projectParts[part] === value)
 
-export const tableProjectVersion = 4
+export const tableProjectVersion = 5
 
 export function projectConfig(config: Config): Record<string, unknown> {
   const project: Record<string, unknown> = { schemaVersion: tableProjectVersion }
