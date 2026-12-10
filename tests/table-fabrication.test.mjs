@@ -51,7 +51,7 @@ test('fixture grids preserve the requested datum and physical hole spacing', () 
 })
 
 test('DXF contains the same cuts and holes as fabrication parts', () => {
-  const config = { ...model.defaults, length: 1000, width: 700, height: 150, tabWidth: 35, engraving: false, ribAccessHoles: true, ribAccessHoleShape: 'roundedTriangle', ribAccessHoleDiameter: 40 }
+  const config = { ...model.defaults, length: 1000, width: 700, height: 150, tabWidth: 35, engraving: false, ribAccessHoles: true, ribAccessHoleShape: 'roundedTriangle', ribAccessHoleDiameter: 30 }
   const parser = new DxfParser()
   for (const part of geometry.makeParts(config)) {
     const parsed = parser.parseSync(dxf.dxfForPart(part, config))

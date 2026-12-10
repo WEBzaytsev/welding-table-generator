@@ -101,7 +101,7 @@ test('both access-hole modes leave one safe opening in every rib bay', () => {
     .sort((a, b) => a - b)
 
   for (const shape of ['circle', 'roundedTriangle']) {
-    const config = legConfig({ legMounts: false, ribAccessHoles: true, ribAccessHoleShape: shape, ribAccessHoleDiameter: shape === 'circle' ? 80 : 60, dogBones: false })
+    const config = legConfig({ legMounts: false, ribAccessHoles: true, ribAccessHoleShape: shape, ribAccessHoleDiameter: shape === 'circle' ? 80 : 50, dogBones: false })
     const plain = geometry.makeParts({ ...config, ribAccessHoles: false })
     const parts = geometry.makeParts(config).filter(part => part.name.endsWith('Rib'))
     const minimumWeb = Math.max(5, config.thickness)
@@ -117,7 +117,7 @@ test('both access-hole modes leave one safe opening in every rib bay', () => {
           const bounds = native.nativeContourBounds(cut)
           return { x: (bounds.minX + bounds.maxX) / 2, geometry: cut }
         })
-      const expectedPerBay = shape === 'circle' ? 1 : 2
+      const expectedPerBay = shape === 'circle' ? 1 : 3
       assert.equal(openings.length, (boundaries.length - 1) * expectedPerBay)
       for (let index = 0; index < boundaries.length - 1; index += 1) {
         const inBay = openings.filter(opening => opening.x > boundaries[index] && opening.x < boundaries[index + 1])
@@ -129,12 +129,13 @@ test('both access-hole modes leave one safe opening in every rib bay', () => {
           const cuts = inBay.map(opening => opening.geometry)
           const boxes = cuts.map(native.nativeContourBounds).sort((a, b) => a.minX - b.minX)
           assert.ok(cuts.every(cut => native.nativeContourDistance(cut, part.contours[0]) >= minimumWeb - 1e-6))
-          assert.ok(native.nativeContourDistance(cuts[0], cuts[1]) >= config.ribAccessHoleDiameter - 1e-6)
+          for (let cut = 1; cut < cuts.length; cut += 1)
+            assert.ok(native.nativeContourDistance(cuts[cut - 1], cuts[cut]) >= config.ribAccessHoleDiameter - 1e-6)
           assert.ok(boxes[0].minX - boundaries[index] >= 2 * config.thickness - 1e-6)
-          assert.ok(boundaries[index + 1] - boxes[1].maxX >= 2 * config.thickness - 1e-6)
+          assert.ok(boundaries[index + 1] - boxes[boxes.length - 1].maxX >= 2 * config.thickness - 1e-6)
           assert.ok(cuts.every(cut => cut.some(segment => segment.type === 'arc')), 'rounded triangles must retain rounded corners')
           const baseY = cuts.map(cut => cut.find(segment => segment.type === 'line' && Math.abs(segment.from.y - segment.to.y) < 1e-7)?.from.y)
-          assert.ok(baseY[0] * baseY[1] < 0, 'paired triangles must point in opposite directions')
+          assert.ok(baseY[0] * baseY[1] < 0 && baseY[1] * baseY[2] < 0, 'triangles must alternate up, down, up')
           const sectionHeight = config.height - 2 * config.thickness
           const openingHeight = config.ribAccessHoleDiameter * 0.75
           assert.ok(1 - openingHeight / sectionHeight >= 0.75 - 1e-7)

@@ -248,7 +248,7 @@ export default function App() {
                   applyTableConfig({ ...next, ribAccessHoleDiameter: Math.min(next.ribAccessHoleDiameter, ribAccessHoleSpec(next)?.maxSize ?? next.ribAccessHoleDiameter) })
                 }}>Скруглённые треугольные</button></div>
                 <div className="fields">{numericInput('ribAccessHoleDiameter', `${config.ribAccessHoleShape === 'circle' ? 'Диаметр' : 'Ширина'} отверстия доступа (${unitLabel})`, 1, 1000, 5)}<label className="field"><span>Максимум для этой рамы</span><output>{numberLabel(ribAccess?.maxSize ?? 0, 2)} {unitLabel}</output></label></div>
-                <p>{config.ribAccessHoleShape === 'circle' ? 'По одному круглому отверстию' : 'По два треугольных отверстия'} в каждом пролёте. Для треугольников сохраняется не менее 75% высоты сечения в ослабленном месте. Расчёт не определяет допустимую нагрузку.</p>
+                <p>{config.ribAccessHoleShape === 'circle' ? 'По одному круглому отверстию' : 'По три треугольных отверстия'} в каждом пролёте. Для треугольников сохраняется не менее 75% высоты сечения в ослабленном месте. Расчёт не определяет допустимую нагрузку.</p>
               </>}
             </div>}
           </ParameterGroup>

@@ -28,6 +28,7 @@ const legPlateMinimumWeb = 5
 const ribAccessTriangleHeightRatio = 0.75
 const ribAccessTriangleRadiusRatio = 0.15
 const ribAccessTriangleGapRatio = 1
+const ribAccessTriangleCount = 3
 const ribAccessMinimumNetSection = 0.75
 const epsilon = 1e-6
 const point = (x: number, y: number): Point => ({ x, y })
@@ -580,12 +581,15 @@ export const ribAccessHoleSpec = (c: Config) => {
   const triangles = c.ribAccessHoleShape === 'roundedTriangle'
   const minimumBayWidth = Math.min(...[...longRibBays, ...shortRibBays].map(segment => segment.width))
   const sectionHeight = c.height - 2 * c.thickness
-  const horizontal = triangles ? (minimumBayWidth - 2 * Math.max(web, 2 * c.thickness)) / (2 + ribAccessTriangleGapRatio) : minimumBayWidth - 2 * web
+  const horizontal = triangles ? (minimumBayWidth - 2 * Math.max(web, 2 * c.thickness)) / (ribAccessTriangleCount + (ribAccessTriangleCount - 1) * ribAccessTriangleGapRatio) : minimumBayWidth - 2 * web
   const vertical = c.height - 2 * c.thickness - 2 * web
   const maxSize = Math.max(0, Math.min(horizontal, vertical / (triangles ? ribAccessTriangleHeightRatio : 1), triangles ? sectionHeight * (1 - ribAccessMinimumNetSection) / ribAccessTriangleHeightRatio : Infinity))
   const valid = Number.isFinite(c.ribAccessHoleDiameter) && c.ribAccessHoleDiameter > 0 && c.ribAccessHoleDiameter <= maxSize
   const openings = (bays: Array<{ x: number; y: number; width: number }>) => triangles
-    ? bays.flatMap(bay => [-1, 1].map(side => ({ ...bay, x: bay.x + side * c.ribAccessHoleDiameter * (1 + ribAccessTriangleGapRatio) / 2 })))
+    ? bays.flatMap(bay => Array.from({ length: ribAccessTriangleCount }, (_, index) => ({
+      ...bay,
+      x: bay.x + (index - (ribAccessTriangleCount - 1) / 2) * c.ribAccessHoleDiameter * (1 + ribAccessTriangleGapRatio),
+    })))
     : bays
   const longRib = openings(longRibBays)
   const shortRib = openings(shortRibBays)
@@ -847,7 +851,7 @@ export const makeParts = (c: Config): Part[] => {
     }
     const accessHoles: Hole[] = []
     const accessCuts = access?.valid && c.ribAccessHoleShape === 'roundedTriangle' && (item.name === 'longRib' || item.name === 'shortRib')
-      ? access[item.name].map((center, index) => ribAccessTriangle(center.x, center.y, access.size, index % 2 === 0))
+      ? access[item.name].map((center, index) => ribAccessTriangle(center.x, center.y, access.size, index % ribAccessTriangleCount % 2 === 0))
       : []
     if (access?.valid && c.ribAccessHoleShape === 'circle' && (item.name === 'longRib' || item.name === 'shortRib'))
       for (const center of access[item.name]) pushHole(accessHoles, item.name, center.x, center.y, access.size, 'access')
