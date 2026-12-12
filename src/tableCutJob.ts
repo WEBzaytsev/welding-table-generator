@@ -1,3 +1,4 @@
+import { fabricationEstimate } from './fabricationLayout'
 import { engravingLines, type FabricationPart, type Part } from './geometry'
 import { readPart, type Config } from './model'
 import { nestingOptions, nestingParts } from './nestingSettings'
@@ -33,6 +34,14 @@ export const tableNestingJob = (config: Config): NestingJob => ({ parts: tableCu
 export const tableCutEngravings = (part: FabricationPart, config: Config) => {
   const name = readPart(part.name)
   return name ? engravingLines({ ...part, name }, config) : []
+}
+
+export const tableFabricationSummary = (config: Config, preparedParts?: Part[]) => {
+  const inventory = tableCutInventory(config, preparedParts)
+  return {
+    ...fabricationEstimate(inventory.parts, { length: config.sheetLength, width: config.sheetWidth }),
+    engraving: inventory.parts.reduce((total, part) => total + tableCutEngravings(part, config).reduce((length, line) => length + Math.hypot(line.to.x - line.from.x, line.to.y - line.from.y), 0) * part.count, 0) / 1000,
+  }
 }
 
 export const validateTableCut = (config: Config, result: NestingResult, stock: NestingStock): boolean => {

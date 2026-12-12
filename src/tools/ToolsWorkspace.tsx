@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { GeneratorShell, NumberField, ParameterGroup, VisualizationSettings, type ViewMode, type VisualSettings } from '../GeneratorWorkspace'
+import { GeneratorShell, NumberField, ParameterGroup, ProductionEstimate, ProjectActions, VisualizationSettings, type ViewMode, type VisualSettings } from '../GeneratorWorkspace'
 import { PartsLayout } from '../PartsLayout'
 import { display, mmPerInch, projectConfig, readDisplay, type Config } from '../model'
 import { ToolingSystemFields } from '../ToolingSystemFields'
@@ -13,6 +13,8 @@ import { viseModuleLimits, type ViseModuleConfig } from './viseModule'
 import { cornerBracketLimits, type CornerBracketConfig } from './cornerBracket'
 import { defaultToolProject, toolDefaults, toolIds, isToolId, parseToolProject, projectJson, projectKey, projectAtTable, resetToolProject, toolLabels, type ToolId, type ToolProject } from './project'
 import { previewTool } from '../serverApi'
+import { downloadFile, shareProjectLink } from '../projectIO'
+import { tableProjectQuery } from '../tableProject'
 import type { ToolPreviewDto } from '../apiContracts'
 
 const ToolAssembly3d = lazy(() => import('./ToolAssembly3d').then(module => ({ default: module.ToolAssembly3d })))
@@ -101,7 +103,8 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
     catch { setMessage('Автосохранение в браузере недоступно.') }
   }, [blockedStorageKey, key, previewError])
   const layout = preview?.layout
-  const admissionError = Boolean(previewError || preview?.admissionError)
+  const admissionMessage = previewError || preview?.admissionError?.message || ''
+  const admissionError = Boolean(admissionMessage)
   const factor = units === 'mm' ? 1 : mmPerInch, unitLabel = units === 'mm' ? 'мм' : 'дюйм'
 
   const apply = (candidate: ToolProject) => {
@@ -165,6 +168,30 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
       setMessage(`Параметры «${toolLabels[next.tool]}» сброшены.`)
     }
   }
+  const openToolProject = async (file: File) => {
+    try {
+      const raw: unknown = JSON.parse(await file.text())
+      const accepted = await previewTool(raw, projectConfig(tableConfig))
+      apply(accepted.project)
+      setReset(value => value + 1)
+      setMessage('Проект инструмента открыт.')
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Не удалось открыть проект инструмента.') }
+  }
+  const saveToolProject = () => downloadFile(JSON.stringify(JSON.parse(projectJson(project)), null, 2), `инструмент-${project.tool}.wtool`)
+  const shareToolProject = async () => {
+    const url = new URL(location.href)
+    url.search = tableProjectQuery(tableConfig).toString()
+    url.searchParams.set('toolProject', projectJson(project))
+    url.searchParams.set('workspace', 'tools')
+    url.searchParams.set('view', view)
+    try {
+      const result = await shareProjectLink(`Проект инструмента «${toolLabels[project.tool]}»`, url.toString())
+      setMessage(result === 'shared' ? 'Ссылка отправлена.' : 'Ссылка на проект скопирована.')
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      setMessage(error instanceof Error ? error.message : 'Не удалось поделиться проектом.')
+    }
+  }
   const sizeField = (name: ToolDimension) => {
     const limits = sizeLimits[project.tool]
     if (!(name in project.size) || !(name in limits)) return null
@@ -176,6 +203,11 @@ export function ToolsWorkspace({ dark, onTheme, onBack, view, onView, notice, on
   }
   return <GeneratorShell workspace="tools" onWorkspace={value => { if (value === 'table') onBack() }} dark={dark} onTheme={onTheme} units={units} onUnits={onUnits} view={view}
     onView={onView} notice={message || notice} onDismissNotice={() => { setMessage(''); onDismissNotice() }}
+    project={<>
+      <ProjectActions subject="инструмента" onOpen={file => void openToolProject(file)} onSave={saveToolProject} onShare={() => void shareToolProject()} />
+      <ProductionEstimate summary={preview?.summary} units={units} error={previewError || undefined} caption={<>Изделий: {project.copies} · Лист: {display(project.sheet.length, units, 2)} × {display(project.sheet.width, units, 2)} {unitLabel}</>} />
+      <section className="project-section"><h3>Раскрой</h3><button className="project-nesting" disabled={admissionError || !preview} onClick={() => preview && onAddToTable(preview.project)}><Icon name="layers" /><span><strong>Добавить в общий раскрой</strong><small>Стол и оснастка на общих листах</small></span></button>{preview?.admissionError && <p className="project-error" role="alert">{preview.admissionError.message}</p>}</section>
+    </>}
     settings={<>
       {blockedStorageKey && <div className="tool-recovery socket-error" role="alert"><p>Сохранённый проект инструмента недействителен. Исходная запись не изменена.</p><button className="secondary" onClick={resetRejectedTool}>Сбросить сохранённый проект</button></div>}
       <>

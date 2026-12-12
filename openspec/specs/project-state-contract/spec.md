@@ -64,3 +64,23 @@ Table and Tool parsers SHALL reject missing, retired or future schema versions w
 #### Scenario: Current table project with rib access holes
 - **WHEN** a current table project is saved with round or rounded-triangle rib access holes
 - **THEN** loading that project restores the selected shape and reproduces the same fabrication geometry
+
+### Requirement: Operators can move current projects between sessions
+The table and Tool workspaces SHALL let the operator open and save the current canonical project format and share a URL that contains the same validated fabrication inputs.
+
+#### Scenario: Save and reopen a project
+- **WHEN** the operator saves a current project and opens that file again
+- **THEN** the application restores the same fabrication inputs without a compatibility conversion
+
+#### Scenario: Share the current project
+- **WHEN** the operator selects **Share**
+- **THEN** the application uses the platform share service when available or copies a canonical project URL
+- **AND** opening that URL restores the shared workspace and view
+
+### Requirement: Production metadata uses the nesting inventory
+Displayed mass, cutting length, hole count and engraving length SHALL be calculated from the same canonical table-and-Tool inventory supplied to sheet nesting, including configured quantities.
+
+#### Scenario: Batch or Tool quantity changes
+- **WHEN** the operator changes the number of tables or included Tool copies
+- **THEN** the displayed production metadata updates from the revised nesting inventory
+- **AND** no independent UI-only quantity calculation is used

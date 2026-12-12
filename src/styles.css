@@ -92,9 +92,11 @@ summary::-webkit-details-marker { display: none; }
 .view-navigation a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--muted); text-decoration: none; font-size: 13px; }
 .view-navigation a:hover { color: var(--text); }
 .view-navigation a[aria-current] { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
-.settings-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 6px; color: var(--muted); }
+.settings-toggle, .project-toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 6px; color: var(--muted); }
+.settings-toggle { width: 40px; }
 .settings-toggle span { display: none; }
-.settings-toggle[aria-expanded='true'] { color: var(--text); background: var(--soft); }
+.project-toggle { gap: 8px; padding: 0 12px; font-size: 13px; }
+.settings-toggle[aria-expanded='true'], .project-toggle[aria-expanded='true'] { color: var(--text); background: var(--soft); }
 .header-preferences { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .segment { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 6px; padding: 2px; }
 .segment button { min-width: 36px; min-height: 28px; border-radius: 4px; font: 12px var(--mono); color: var(--muted); }
@@ -328,6 +330,29 @@ dialog[open] { display: flex; flex-direction: column; }
 .mobile-preferences { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--border); }
 .mobile-preferences > span { flex: 1; color: var(--muted); font-size: 12px; }
 .sheet-dialog { --dialog-width: 400px; }
+.project-dialog { --dialog-width: 520px; }
+.project-dialog .dialog-body { padding: 0; }
+.project-section { padding: 20px 24px; border-bottom: 1px solid var(--border); }
+.project-section h3 { margin-bottom: 12px; }
+.project-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.project-actions .secondary { min-width: 0; }
+.project-caption { margin: -4px 0 12px; }
+.project-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.project-stats > div { min-width: 0; padding: 12px; border-radius: 8px; background: var(--soft); }
+.project-stats dt { color: var(--muted); font-size: 10px; }
+.project-stats dd { margin: 4px 0 0; font: 600 13px var(--mono); overflow-wrap: anywhere; }
+.project-error { margin: 0; color: var(--error); overflow-wrap: anywhere; }
+.project-nesting { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 12px; border-radius: 8px; background: var(--accent); color: white; text-align: left; }
+.project-nesting:hover:not(:disabled) { background: #254da9; }
+.project-nesting > span { min-width: 0; }
+.project-nesting strong, .project-nesting small { display: block; }
+.project-nesting strong { font-size: 13px; }
+.project-nesting small { margin-top: 2px; opacity: .8; font-size: 10px; }
+.project-info { padding: 4px 24px 20px; }
+.project-info > summary { min-height: 44px; color: var(--muted); font-size: 12px; }
+.project-info > summary::after { content: '+'; float: right; }
+.project-info[open] > summary::after { content: '−'; }
+.project-info > div p:first-child { margin-top: 4px; }
 
 .notice { position: absolute; z-index: 15; bottom: 60px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100% - 32px); padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 12px; }
 .notice button { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; }
@@ -367,8 +392,9 @@ dialog[open] { display: flex; flex-direction: column; }
   .view-navigation { flex: 1; gap: 4px; }
   .view-navigation a { flex: 1; flex-direction: column; gap: 4px; min-height: 48px; padding: 4px 8px; border: 0; border-radius: 6px; font-size: 10px; }
   .view-navigation a[aria-current] { background: var(--soft); color: var(--text); }
-  .settings-toggle { flex-direction: column; gap: 4px; width: 76px; height: 56px; border-radius: 6px; }
+  .settings-toggle, .project-toggle { flex-direction: column; gap: 4px; width: 76px; height: 56px; padding: 0; border-radius: 6px; }
   .settings-toggle span { display: block; font-size: 10px; }
+  .project-toggle span { font-size: 10px; }
   .drawing-viewport { grid-template-rows: 44px minmax(180px, 1fr) auto 48px; }
   .assembly-viewport { grid-template-rows: 48px minmax(180px, 1fr) 48px; }
   .drawing-viewport, .assembly-viewport { position: relative; grid-template-columns: max-content minmax(0, 1fr); }
@@ -406,6 +432,11 @@ dialog[open] { display: flex; flex-direction: column; }
   .dialog-heading { padding: 12px 16px; }
   .dialog-heading .icon { width: 44px; height: 44px; }
   .dialog-body { padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
+  .project-dialog .dialog-body { padding: 0 0 env(safe-area-inset-bottom); }
+  .project-section { padding-inline: 20px; }
+  .project-actions { grid-template-columns: 1fr; }
+  .project-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .project-info { padding-inline: 20px; }
   .settings-drawer .dialog-body { padding-bottom: env(safe-area-inset-bottom); }
   .parameter-group > summary { min-height: 52px; }
   input[type='number'], select, .secondary, .preset button, .grid-buttons button { min-height: 44px; }
@@ -422,11 +453,18 @@ dialog[open] { display: flex; flex-direction: column; }
 @media (max-width: 359px) {
   .app-header { gap: 8px; padding-inline: 12px; }
   .workspace-navigation a { padding-inline: 12px; }
+  .mode-navigation { gap: 4px; padding-inline: 8px; }
+  .settings-toggle, .project-toggle { width: 64px; }
 
   .brand-mark { width: 24px; height: 24px; }
 
   .measure-result output { font-size: 20px; }
   .measure-panel { column-gap: 8px; }
+}
+@media (max-width: 279px) {
+  .mode-navigation { padding-inline: 4px; }
+  .view-navigation a span { display: none; }
+  .settings-toggle, .project-toggle { width: 52px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }

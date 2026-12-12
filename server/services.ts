@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 import { arrangeParts, fabricationEstimate } from '../src/fabricationLayout'
-import { fabricationError, engravingLines, legCornerPlateSpec, makeParts, partWeight, ribAccessHoleSpec, type FabricationPart } from '../src/geometry'
+import { fabricationError, engravingLines, legCornerPlateSpec, makeParts, partWeight, ribAccessHoleSpec } from '../src/geometry'
 import { projectConfig, type Config } from '../src/model'
 import { parseTableProject } from '../src/tableProject'
 import { tableAssembly } from '../src/tableAssembly'
-import { tableCutInventory } from '../src/tableCutJob'
+import { tableCutInventory, tableFabricationSummary } from '../src/tableCutJob'
 import { toolPartsArchive, toolStripDxf } from '../src/tools/export'
 import { parseToolProject, projectAssembly, projectAtTable, projectEnvelope, projectJson, projectParts, type ToolProject } from '../src/tools/project'
 import { fullDxf, dxfForPart } from '../src/dxf'
@@ -27,18 +27,18 @@ export const tablePreview = (input: unknown): TablePreviewDto => {
   const parts = makeParts(config)
   const geometryError = fabricationError(config, parts)
   let cutError: ApiError | null = geometryError ? errorDto(geometryError) : null
-  let estimateParts: FabricationPart[] = parts.map(part => ({ ...part, count: part.count * config.nestingCopies }))
+  let summary = {
+    ...fabricationEstimate(parts.map(part => ({ ...part, count: part.count * config.nestingCopies })), { length: config.sheetLength, width: config.sheetWidth }),
+    engraving: parts.reduce((total, part) => total + engravingLines(part, config).reduce((sum, mark) => sum + Math.hypot(mark.to.x - mark.from.x, mark.to.y - mark.from.y), 0) * part.count, 0) / 1000 * config.nestingCopies,
+  }
   if (!cutError) {
-    try { estimateParts = tableCutInventory(config, parts).parts }
+    try { summary = tableFabricationSummary(config, parts) }
     catch (error) { cutError = errorDto(error) }
   }
   return {
     revision: revisionFor(projectConfig(config)), config, parts,
     layout: arrangeParts(parts),
-    summary: {
-      ...fabricationEstimate(estimateParts, { length: config.sheetLength, width: config.sheetWidth }),
-      engraving: parts.reduce((total, part) => total + engravingLines(part, config).reduce((sum, mark) => sum + Math.hypot(mark.to.x - mark.from.x, mark.to.y - mark.from.y), 0) * part.count, 0) / 1000 * config.nestingCopies,
-    },
+    summary,
     assembly: tableAssembly(config, parts),
     cornerPlate: legCornerPlateSpec(config) ?? null,
     ribAccess: ribAccessHoleSpec(config) ?? null,

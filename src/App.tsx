@@ -20,7 +20,7 @@ import { ribAccessHoleSpec, type Hole } from './geometry'
 import { TableSheetNesting } from './SheetNesting'
 import { Icon } from './Icon'
 import { NumberInput } from './NumberInput'
-import { Checkbox, GeneratorShell, NumberField, ParameterGroup, SliderField, VisualizationSettings } from './GeneratorWorkspace'
+import { Checkbox, GeneratorShell, NumberField, ParameterGroup, ProductionEstimate, ProjectActions, SliderField, VisualizationSettings } from './GeneratorWorkspace'
 import { PartsLayout } from './PartsLayout'
 import { useWorkspaceNavigation } from './viewNavigation'
 import { TableTools } from './tools/TableTools'
@@ -28,6 +28,7 @@ import { ToolingSystemFields } from './ToolingSystemFields'
 import type { ToolProject } from './tools/project'
 import { clampNumeric, numericBounds, parseTableProject, recoverZeroQuantityToolSelections, tableProjectFromQuery, tableProjectQuery, type BooleanKey, type NumericKey } from './tableProject'
 import { previewTable } from './serverApi'
+import { downloadFile, shareProjectLink } from './projectIO'
 import type { TablePreviewDto } from './apiContracts'
 
 const ThreeAssembly = lazy(() => import('./ThreeAssembly').then(module => ({ default: module.ThreeAssembly })))
@@ -203,6 +204,29 @@ export default function App() {
     }))
   }
   const reportError = (error: unknown) => setNotice(error instanceof Error ? error.message : 'Не удалось выполнить действие. Попробуйте ещё раз.')
+  const openTableProject = async (file: File) => {
+    try {
+      const raw: unknown = JSON.parse(await file.text())
+      const accepted = await previewTable(raw)
+      setConfig(preserveView(accepted.config, config))
+      if (!rejectedTableStorage) setTableAutosaveBlocked(false)
+      setNotice('Проект стола открыт.')
+    } catch (error) { reportError(error) }
+  }
+  const saveTableProject = () => downloadFile(JSON.stringify(projectConfig(config), null, 2), `сварочный-стол-${config.length}x${config.width}.wtable`)
+  const shareTableProject = async () => {
+    const url = new URL(location.href)
+    url.search = tableProjectQuery(config).toString()
+    url.searchParams.set('workspace', 'table')
+    url.searchParams.set('view', view)
+    try {
+      const result = await shareProjectLink('Проект сварочного стола', url.toString())
+      setNotice(result === 'shared' ? 'Ссылка отправлена.' : 'Ссылка на проект скопирована.')
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      reportError(error)
+    }
+  }
   const addToTable = async (project: ToolProject) => {
     try {
       const candidate = { ...config, nestingTools: [...config.nestingTools, { id: crypto.randomUUID(), project }] }
@@ -215,6 +239,11 @@ export default function App() {
 
   if (workspace === 'tools') return <Suspense fallback={<div className="three-loading">Загрузка инструментов…</div>}><ToolsWorkspace view={view} onView={next => next === 'sheet' ? navigation.navigate({ workspace: 'table', view: 'sheet' }) : setView(next)} notice={notice} onDismissNotice={() => setNotice('')} tableConfig={config} onTableConfig={applyTableConfig} onAddToTable={project => void addToTable(project)} dark={dark} onTheme={() => setDark(value => !value)} onBack={() => selectWorkspace('table')} units={config.units} onUnits={units => patch('units', units)} visual={config} onVisual={changes => setConfig(current => ({ ...current, ...changes }))} /></Suspense>
   return <GeneratorShell workspace="table" onWorkspace={selectWorkspace} dark={dark} onTheme={() => setDark(value => !value)} units={config.units} onUnits={units => patch('units', units)} view={view} onView={setView} notice={notice} onDismissNotice={() => setNotice('')}
+    project={<>
+      <ProjectActions subject="стола" onOpen={file => void openTableProject(file)} onSave={saveTableProject} onShare={() => void shareTableProject()} />
+      <ProductionEstimate summary={preview?.summary} units={config.units} error={geometryError?.message} caption={<>Столов: {config.nestingCopies}{config.nestingTools.length > 0 && <> · Оснастки: {config.nestingTools.reduce((total, item) => total + item.project.copies, 0)}</>} · Лист: {numberLabel(config.sheetLength, 2)} × {numberLabel(config.sheetWidth, 2)} {unitLabel}</>} />
+      <section className="project-section"><h3>Раскрой</h3><button className="project-nesting" disabled={Boolean(geometryError)} onClick={() => setView('sheet')}><Icon name="layers" /><span><strong>Открыть раскрой</strong><small>Проверить листы и скачать DXF</small></span></button></section>
+    </>}
     settings={<>
           {rejectedTableStorage && <div className="tool-recovery socket-error" role="alert"><p>Сохранённый проект стола недействителен. Исходная запись не изменена.</p><button className="secondary" onClick={resetRejectedTable}>Сбросить сохранённый проект</button></div>}
           <fieldset className="table-settings">

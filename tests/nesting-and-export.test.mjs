@@ -3,10 +3,10 @@ import { after, before, test } from 'node:test'
 import DxfParser from 'dxf-parser'
 import { createHarness, rectanglePart } from './harness.mjs'
 
-let close, nesting, dxf
+let close, nesting, dxf, cutJob, fabrication, geometry, model, tools
 before(async () => {
-  const harness = await createHarness(['/src/nesting.ts', '/src/dxf.ts'])
-  ;[nesting, dxf] = harness.modules
+  const harness = await createHarness(['/src/nesting.ts', '/src/dxf.ts', '/src/tableCutJob.ts', '/src/fabricationLayout.ts', '/src/geometry.ts', '/src/model.ts', '/src/tools/project.ts'])
+  ;[nesting, dxf, cutJob, fabrication, geometry, model, tools] = harness.modules
   close = harness.close
 })
 after(async () => close?.())
@@ -22,6 +22,24 @@ test('nesting places the complete inventory without mutating fabrication geometr
   assert.deepEqual(nesting.validateNesting(result.placements, options), result.validation)
   assert.deepEqual(part, source)
   assert.ok(result.placements.every(placement => options.rotations.includes(placement.rotation)))
+})
+
+test('production metadata is calculated from the exact table and tool nesting inventory', () => {
+  const base = { ...model.defaults, nestingCopies: 2 }
+  const tool = tools.projectAtTable({ ...tools.defaultToolProject, copies: 2 }, base)
+  const config = { ...base, nestingTools: [{ id: 'fixture', project: tool }] }
+  const parts = geometry.makeParts(config)
+  const inventory = cutJob.tableCutInventory(config, parts)
+  const summary = cutJob.tableFabricationSummary(config, parts)
+  const expected = fabrication.fabricationEstimate(inventory.parts, { length: config.sheetLength, width: config.sheetWidth })
+
+  assert.equal(summary.kg, expected.kg)
+  assert.equal(summary.cut, expected.cut)
+  assert.equal(summary.holes, expected.holes)
+  assert.equal(summary.fit, expected.fit)
+  assert.ok(summary.engraving >= 0)
+  assert.ok(inventory.parts.some(part => part.name.startsWith('tool:fixture:')))
+  assert.equal(inventory.tableParts.find(part => part.name === 'top').count, parts.find(part => part.name === 'top').count * config.nestingCopies)
 })
 
 test('independent validation rejects overlap, edge violations, and invalid transforms', () => {

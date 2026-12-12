@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type InputHTMLAttributes } from 'react'
 import { Icon, type IconName } from './Icon'
 import { NumberInput } from './NumberInput'
+import type { FabricationEstimateDto } from './apiContracts'
 import type { Config } from './model'
 import { viewDestination, workspaceUrl, type ViewMode } from './viewNavigation'
 
@@ -60,6 +61,48 @@ export function WorkspaceDialog({ id, title, open, onClose, className, children 
   </dialog>
 }
 
+export function ProjectActions({ subject, onOpen, onSave, onShare }: { subject: 'стола' | 'инструмента'; onOpen: (file: File) => void; onSave: () => void; onShare: () => void }) {
+  const file = useRef<HTMLInputElement>(null)
+  return <section className="project-section">
+    <h3>Файл проекта</h3>
+    <div className="project-actions">
+      <button className="secondary" onClick={() => file.current?.click()}><Icon name="folder" />Открыть</button>
+      <button className="secondary" onClick={onSave}><Icon name="save" />Сохранить</button>
+      <button className="secondary" onClick={onShare}><Icon name="share" />Поделиться</button>
+      <input ref={file} type="file" accept={subject === 'стола' ? '.wtable,.json' : '.wtool,.json'} hidden onChange={event => {
+        const selected = event.target.files?.[0]
+        if (selected) onOpen(selected)
+        event.currentTarget.value = ''
+      }} />
+    </div>
+  </section>
+}
+
+export function ProductionEstimate({ summary, units, caption, error }: { summary?: FabricationEstimateDto; units: Config['units']; caption?: ReactNode; error?: string }) {
+  const engravingLength = summary?.engraving ?? 0
+  const mass = summary && (units === 'mm' ? `${summary.kg.toFixed(1)} кг` : `${(summary.kg * 2.2046226218).toFixed(1)} фунт`)
+  const cut = summary && (units === 'mm' ? `${summary.cut.toFixed(1)} м` : `${(summary.cut * 3.280839895).toFixed(1)} фут`)
+  const engraving = summary && (units === 'mm' ? `${engravingLength.toFixed(1)} м` : `${(engravingLength * 3.280839895).toFixed(1)} фут`)
+  return <section className="project-section">
+    <h3>Изготовление</h3>
+    {caption && <p className="project-caption">{caption}</p>}
+    {error ? <p className="project-error" role="alert">{error}</p> : summary ? <dl className="project-stats">
+      <div><dt>Масса</dt><dd>{mass}</dd></div>
+      <div><dt>Длина реза</dt><dd>{cut}</dd></div>
+      <div><dt>Отверстия</dt><dd>{summary.holes}</dd></div>
+      <div><dt>Гравировка</dt><dd>{engraving}</dd></div>
+    </dl> : <p className="project-caption" role="status">Подготавливаем данные…</p>}
+  </section>
+}
+
+function ProjectInfo() {
+  return <details className="project-info"><summary>О проекте</summary><div>
+    <p>Параметрический генератор формирует геометрию, раскрой и DXF для сварочных столов и оснастки.</p>
+    <p><strong>Перед резкой проверьте чертежи, материал, допуски и технологию сборки.</strong> Результаты генератора не заменяют инженерный расчёт.</p>
+    <p>Проект распространяется по лицензии AGPL-3.0. Исходный код и сообщения об ошибках: <a href="https://github.com/WEBzaytsev/welding-table-generator" target="_blank" rel="noreferrer">GitHub</a>.</p>
+  </div></details>
+}
+
 type PreferencesProps = { dark: boolean; onTheme: () => void; units: Config['units']; onUnits: (units: Config['units']) => void }
 function Preferences({ dark, onTheme, units, onUnits }: PreferencesProps) {
   return <>
@@ -73,6 +116,7 @@ type ShellProps = PreferencesProps & {
   settings: ReactNode; settingsFooter?: ReactNode; visualization: ReactNode
   view: ViewMode; onView: (view: ViewMode) => void
   children: ReactNode; notice: string; onDismissNotice: () => void
+  project: ReactNode
 }
 export function useWideWorkspace() {
   const [wide, setWide] = useState(() => matchMedia('(min-width: 1024px)').matches)
@@ -86,16 +130,17 @@ export function useWideWorkspace() {
   return wide
 }
 
-export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, onUnits, settings, settingsFooter, visualization, view, onView, children, notice, onDismissNotice }: ShellProps) {
+export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, onUnits, settings, settingsFooter, visualization, view, onView, children, notice, onDismissNotice, project }: ShellProps) {
   const wide = useWideWorkspace()
   const [parametersVisible, setParametersVisible] = useState(true)
   const [parametersDialog, setParametersDialog] = useState(false)
+  const [projectDialog, setProjectDialog] = useState(false)
 
   const docked = wide && view !== 'sheet'
   const dismiss = useRef(onDismissNotice)
   dismiss.current = onDismissNotice
   useEffect(() => { if (notice) { const timer = window.setTimeout(() => dismiss.current(), 6000); return () => clearTimeout(timer) } }, [notice])
-  useEffect(() => { setParametersDialog(false) }, [view, wide])
+  useEffect(() => { setParametersDialog(false); setProjectDialog(false) }, [view, wide])
   const preferences = { dark, onTheme, units, onUnits }
   const parameters = <div className="settings-scroll">{settings}</div>
   return <main className="app-shell" data-panel={docked && parametersVisible ? 'open' : 'closed'}>
@@ -106,6 +151,7 @@ export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, o
       <div className="mode-navigation">
         <nav className="view-navigation" aria-label="Виды">{([{ id: '2d', label: '2D', icon: 'frame' }, { id: '3d', label: '3D', icon: 'box' }, { id: 'sheet' as const, label: 'Раскрой', icon: 'layers' as const }] as const).map(mode => <a key={mode.id} href={workspaceUrl(new URL(location.href), viewDestination(workspace, mode.id)).toString()} aria-label={mode.label} aria-current={view === mode.id ? 'page' : undefined} onClick={event => { if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return; event.preventDefault(); onView(mode.id) }}><Icon name={mode.icon} /><span>{mode.label}</span></a>)}</nav>
         <button className="settings-toggle" title="Параметры" aria-controls={docked ? 'settings-panel' : 'parameters-dialog'} aria-expanded={docked ? parametersVisible : parametersDialog} onClick={() => docked ? setParametersVisible(value => !value) : setParametersDialog(true)}><Icon name="settings" /><span>Параметры</span></button>
+        <button className="project-toggle" title="Проект" aria-controls="project-dialog" aria-expanded={projectDialog} onClick={() => setProjectDialog(true)}><Icon name="folder" /><span>Проект</span></button>
       </div>
       <div className="header-preferences"><Preferences {...preferences} /></div>
 
@@ -116,6 +162,7 @@ export function GeneratorShell({ workspace, onWorkspace, dark, onTheme, units, o
     </aside> : <WorkspaceDialog id="parameters-dialog" title="Параметры" className="settings-drawer" open={parametersDialog} onClose={() => setParametersDialog(false)}>
       <div className="mobile-preferences"><span>Отображение</span><Preferences {...preferences} /></div>{parameters}{settingsFooter && <footer className="settings-footer">{settingsFooter}</footer>}
     </WorkspaceDialog>}
+    <WorkspaceDialog id="project-dialog" title={workspace === 'table' ? 'Проект стола' : 'Проект инструмента'} className="project-dialog" open={projectDialog} onClose={() => setProjectDialog(false)}>{project}<ProjectInfo /></WorkspaceDialog>
     <section className="work-area" data-view={view} id="workspace-view" tabIndex={-1}>
       {view === '3d' && <details className="display-options"><summary title="Параметры отображения 3D"><Icon name="eye" /><span>Отображение</span></summary><div>{visualization}</div></details>}
       <div className="workspace-content">{children}</div>

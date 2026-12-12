@@ -37,3 +37,14 @@ While a completed server result remains available, the sheet-nesting workspace S
 #### Scenario: Operator leaves an unfinished search
 - **WHEN** the operator leaves sheet nesting before the search completes
 - **THEN** the unfinished job is discarded rather than retained as a reusable final result
+
+### Requirement: Fabrication export follows the verified sheet layout
+The project interface SHALL direct fabrication export through sheet nesting, and downloadable DXF sheets SHALL remain unavailable until the current table-and-Tool inventory has a completed valid layout.
+
+#### Scenario: Operator opens fabrication from the project dialog
+- **WHEN** the operator selects **Open nesting** for a valid table project
+- **THEN** the application opens the sheet-nesting workspace for that same project revision
+
+#### Scenario: Layout is not yet verified
+- **WHEN** the current nesting job is incomplete or invalid
+- **THEN** the application does not offer a stale or independently generated sheet DXF as the current layout export
